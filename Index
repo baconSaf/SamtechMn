@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0077B6">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>SamTech — Gestão</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <!-- Bibliotecas (serão cacheadas pelo Service Worker depois) -->
+  <script src="https://cdn.jsdelivr.net/npm/dexie@3.2.4/dist/dexie.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
+</head>
+<body>
+
+  <!-- ============ HEADER ============ -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-icon">S</div>
+      <div class="brand-text">
+        <h1>SamTech</h1>
+        <span>Gestão de Assistência</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ CONTEÚDO PRINCIPAL ============ -->
+  <main id="app-content">
+
+    <!-- ================= TELA: HOME ================= -->
+    <section id="screen-home" class="screen active">
+      <h2 class="screen-title">Início</h2>
+
+      <div class="stat-grid">
+        <div class="stat-card">
+          <span class="stat-label">Clientes</span>
+          <span class="stat-value" id="home-stat-clientes">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Peças em Estoque</span>
+          <span class="stat-value" id="home-stat-pecas">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">OS Abertas</span>
+          <span class="stat-value" id="home-stat-os">0</span>
+        </div>
+      </div>
+
+      <div class="alert-box" id="home-alerta-estoque" hidden>
+        <strong>⚠️ Estoque baixo!</strong>
+        <span id="home-alerta-estoque-txt"></span>
+      </div>
+
+      <h3 class="section-subtitle">Ações Rápidas</h3>
+      <div class="quick-actions">
+        <button class="btn btn-primary" data-action="nova-os">➕ Nova OS</button>
+        <button class="btn btn-secondary" data-action="novo-cliente">👤 Novo Cliente</button>
+        <button class="btn btn-secondary" data-action="nova-peca">🧩 Nova Peça</button>
+      </div>
+    </section>
+
+    <!-- ================= TELA: CLIENTES ================= -->
+    <section id="screen-clientes" class="screen">
+      <div class="screen-header">
+        <h2 class="screen-title">Clientes</h2>
+        <button class="btn btn-icon" id="btn-novo-cliente" title="Novo Cliente">+</button>
+      </div>
+      <input type="search" id="busca-clientes" class="search-input" placeholder="Buscar por nome ou WhatsApp...">
+      <ul id="lista-clientes" class="list">
+        <li class="list-empty">Nenhum cliente cadastrado ainda.</li>
+      </ul>
+    </section>
+
+    <!-- ================= TELA: ESTOQUE ================= -->
+    <section id="screen-estoque" class="screen">
+      <div class="screen-header">
+        <h2 class="screen-title">Estoque</h2>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="pecas">Peças</button>
+        <button class="tab" data-tab="marcas">Marcas</button>
+        <button class="tab" data-tab="modelos">Modelos</button>
+      </div>
+
+      <!-- Aba Peças -->
+      <div id="tab-pecas" class="tab-content active">
+        <div class="tab-actions">
+          <button class="btn btn-primary btn-small" id="btn-nova-peca">+ Nova Peça</button>
+        </div>
+        <input type="search" id="busca-pecas" class="search-input" placeholder="Buscar peça...">
+        <ul id="lista-pecas" class="list">
+          <li class="list-empty">Nenhuma peça cadastrada.</li>
+        </ul>
+      </div>
+
+      <!-- Aba Marcas -->
+      <div id="tab-marcas" class="tab-content">
+        <div class="tab-actions">
+          <button class="btn btn-primary btn-small" id="btn-nova-marca">+ Nova Marca</button>
+        </div>
+        <ul id="lista-marcas" class="list">
+          <li class="list-empty">Nenhuma marca cadastrada.</li>
+        </ul>
+      </div>
+
+      <!-- Aba Modelos -->
+      <div id="tab-modelos" class="tab-content">
+        <div class="tab-actions">
+          <button class="btn btn-primary btn-small" id="btn-novo-modelo">+ Novo Modelo</button>
+        </div>
+        <ul id="lista-modelos" class="list">
+          <li class="list-empty">Nenhum modelo cadastrado.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ================= TELA: ORDENS DE SERVIÇO ================= -->
+    <section id="screen-os" class="screen">
+      <div class="screen-header">
+        <h2 class="screen-title">Ordens de Serviço</h2>
+        <button class="btn btn-icon" id="btn-nova-os" title="Nova OS">+</button>
+      </div>
+      <ul id="lista-os" class="list">
+        <li class="list-empty">Nenhuma OS cadastrada.</li>
+      </ul>
+    </section>
+
+    <!-- ================= TELA: RELATÓRIOS ================= -->
+    <section id="screen-relatorios" class="screen">
+      <h2 class="screen-title">Relatórios</h2>
+
+      <div class="report-card">
+        <h3>📦 Lista de Compras</h3>
+        <p class="muted">Peças com estoque baixo (2 unidades ou menos).</p>
+        <ul id="lista-compras" class="list compact">
+          <li class="list-empty">Nenhuma peça precisa de reposição.</li>
+        </ul>
+      </div>
+
+      <div class="report-card">
+        <h3>📊 Faturamento / Desempenho</h3>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <span class="stat-label">OS Finalizadas</span>
+            <span class="stat-value" id="rep-os-finalizadas">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Faturamento (Pago)</span>
+            <span class="stat-value" id="rep-faturamento">R$ 0,00</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">A Receber</span>
+            <span class="stat-value" id="rep-a-receber">R$ 0,00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="report-card">
+        <h3>💾 Backup dos Dados</h3>
+        <p class="muted">Exporte ou importe todos os dados do aplicativo.</p>
+        <div class="backup-actions">
+          <button class="btn btn-primary" id="btn-exportar-backup">⬇️ Exportar Backup</button>
+          <button class="btn btn-secondary" id="btn-importar-backup">⬆️ Importar Backup</button>
+          <input type="file" id="input-importar-backup" accept=".json" hidden>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ============ BARRA DE NAVEGAÇÃO INFERIOR ============ -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-screen="home">
+      <span class="nav-icon">🏠</span>
+      <span class="nav-label">Início</span>
+    </button>
+    <button class="nav-item" data-screen="clientes">
+      <span class="nav-icon">👤</span>
+      <span class="nav-label">Clientes</span>
+    </button>
+    <button class="nav-item" data-screen="estoque">
+      <span class="nav-icon">📦</span>
+      <span class="nav-label">Estoque</span>
+    </button>
+    <button class="nav-item" data-screen="os">
+      <span class="nav-icon">🧾</span>
+      <span class="nav-label">OS</span>
+    </button>
+    <button class="nav-item" data-screen="relatorios">
+      <span class="nav-icon">📊</span>
+      <span class="nav-label">Relatórios</span>
+    </button>
+  </nav>
+
+  <!-- ================================================== -->
+  <!-- ==================== MODAIS ====================== -->
+  <!-- ================================================== -->
+
+  <!-- ============ MODAL: CLIENTE ============ -->
+  <div class="modal" id="modal-cliente" hidden>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modal-cliente-titulo">Novo Cliente</h3>
+        <button class="btn btn-close" data-close="modal-cliente">✕</button>
+      </div>
+      <form id="form-cliente" class="modal-body">
+        <input type="hidden" id="cliente-id">
+        <div class="form-group">
+          <label for="cliente-nome">Nome *</label>
+          <input type="text" id="cliente-nome" class="form-input" required maxlength="80">
+        </div>
+        <div class="form-group">
+          <label for="cliente-contato">WhatsApp / Contato *</label>
+          <input type="tel" id="cliente-contato" class="form-input" required maxlength="30" placeholder="(00) 00000-0000">
+        </div>
+        <div class="form-group">
+          <label for="cliente-endereco">Endereço (opcional)</label>
+          <input type="text" id="cliente-endereco" class="form-input" maxlength="150">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close="modal-cliente">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: MARCA ============ -->
+  <div class="modal" id="modal-marca" hidden>
+    <div class="modal-box small">
+      <div class="modal-header">
+        <h3 id="modal-marca-titulo">Nova Marca</h3>
+        <button class="btn btn-close" data-close="modal-marca">✕</button>
+      </div>
+      <form id="form-marca" class="modal-body">
+        <input type="hidden" id="marca-id">
+        <div class="form-group">
+          <label for="marca-nome">Nome da Marca *</label>
+          <input type="text" id="marca-nome" class="form-input" required maxlength="40" placeholder="Ex: Apple, Samsung">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close="modal-marca">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: MODELO ============ -->
+  <div class="modal" id="modal-modelo" hidden>
+    <div class="modal-box small">
+      <div class="modal-header">
+        <h3 id="modal-modelo-titulo">Novo Modelo</h3>
+        <button class="btn btn-close" data-close="modal-modelo">✕</button>
+      </div>
+      <form id="form-modelo" class="modal-body">
+        <input type="hidden" id="modelo-id">
+        <div class="form-group">
+          <label for="modelo-marca">Marca *</label>
+          <select id="modelo-marca" class="form-input" required></select>
+        </div>
+        <div class="form-group">
+          <label for="modelo-nome">Nome do Modelo *</label>
+          <input type="text" id="modelo-nome" class="form-input" required maxlength="60" placeholder="Ex: iPhone 13">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close="modal-modelo">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: PEÇA ============ -->
+  <div class="modal" id="modal-peca" hidden>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modal-peca-titulo">Nova Peça</h3>
+        <button class="btn btn-close" data-close="modal-peca">✕</button>
+      </div>
+      <form id="form-peca" class="modal-body">
+        <input type="hidden" id="peca-id">
+        <div class="form-group">
+          <label for="peca-nome">Nome *</label>
+          <input type="text" id="peca-nome" class="form-input" required maxlength="80" placeholder="Ex: Tela OLED">
+        </div>
+        <div class="form-group">
+          <label for="peca-categoria">Categoria *</label>
+          <select id="peca-categoria" class="form-input" required>
+            <option value="Tela">Tela</option>
+            <option value="Bateria">Bateria</option>
+            <option value="Conector de Carga">Conector de Carga</option>
+            <option value="Câmera">Câmera</option>
+            <option value="Alto-falante">Alto-falante</option>
+            <option value="Microfone">Microfone</option>
+            <option value="Tampa Traseira">Tampa Traseira</option>
+            <option value="Vidro">Vidro</option>
+            <option value="Placa">Placa</option>
+            <option value="Outros">Outros</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="peca-quantidade">Quantidade *</label>
+            <input type="number" id="peca-quantidade" class="form-input" required min="0" step="1" value="0">
+          </div>
+          <div class="form-group">
+            <label for="peca-preco-custo">Preço de Custo (R$)</label>
+            <input type="number" id="peca-preco-custo" class="form-input" min="0" step="0.01" value="0.00">
+          </div>
+          <div class="form-group">
+            <label for="peca-preco-venda">Preço de Venda (R$)</label>
+            <input type="number" id="peca-preco-venda" class="form-input" min="0" step="0.01" value="0.00">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Modelos Compatíveis</label>
+          <div id="peca-modelos-list" class="checkbox-list"></div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close="modal-peca">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: ORDEM DE SERVIÇO ============ -->
+  <div class="modal modal-full" id="modal-os" hidden>
+    <div class="modal-box full">
+      <div class="modal-header">
+        <h3 id="modal-os-titulo">Nova Ordem de Serviço</h3>
+        <button class="btn btn-close" data-close="modal-os">✕</button>
+      </div>
+      <form id="form-os" class="modal-body">
+        <input type="hidden" id="os-id">
+
+        <!-- Cliente / Aparelho -->
+        <h4 class="form-section">Cliente & Aparelho</h4>
+        <div class="form-group">
+          <label for="os-cliente">Cliente *</label>
+          <select id="os-cliente" class="form-input" required></select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="os-marca">Marca *</label>
+            <select id="os-marca" class="form-input" required></select>
+          </div>
+          <div class="form-group">
+            <label for="os-modelo">Modelo *</label>
+            <select id="os-modelo" class="form-input" required></select>
+          </div>
+        </div>
+
+        <!-- Detalhes -->
+        <h4 class="form-section">Detalhes do Serviço</h4>
+        <div class="form-group">
+          <label for="os-defeito">Defeito Relatado *</label>
+          <textarea id="os-defeito" class="form-input" required rows="3" maxlength="500"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="os-data-entrada">Data de Entrada *</label>
+            <input type="date" id="os-data-entrada" class="form-input" required>
+          </div>
+          <div class="form-group">
+            <label for="os-garantia">Garantia (meses)</label>
+            <input type="number" id="os-garantia" class="form-input" min="0" step="1" value="3">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="os-status">Status *</label>
+          <select id="os-status" class="form-input" required>
+            <option value="Orçamento">Orçamento</option>
+            <option value="Em andamento">Em andamento</option>
+            <option value="Aguardando peça">Aguardando peça</option>
+            <option value="Finalizado">Finalizado</option>
+            <option value="Entregue">Entregue</option>
+            <option value="Cancelado">Cancelado</option>
+          </select>
+        </div>
+
+        <!-- Itens -->
+        <h4 class="form-section">Itens da OS</h4>
+
+        <div class="os-add-row">
+          <div class="form-group">
+            <label for="os-mao-obra">Mão de Obra (R$)</label>
+            <input type="number" id="os-mao-obra" class="form-input" step="0.01" min="0" placeholder="0.00">
+          </div>
+          <button type="button" class="btn btn-secondary btn-small" id="btn-add-mao-obra">+ Adicionar</button>
+        </div>
+
+        <div class="os-add-row">
+          <div class="form-group">
+            <label for="os-select-peca">Adicionar Peça</label>
+            <select id="os-select-peca" class="form-input"></select>
+          </div>
+          <button type="button" class="btn btn-secondary btn-small" id="btn-add-peca">+ Adicionar</button>
+        </div>
+
+        <ul id="os-lista-itens" class="os-lista-itens">
+          <li class="list-empty">Nenhum item adicionado.</li>
+        </ul>
+
+        <!-- Totais -->
+        <h4 class="form-section">Totais</h4>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="os-desconto">Desconto (R$)</label>
+            <input type="number" id="os-desconto" class="form-input" step="0.01" min="0" value="0.00">
+          </div>
+          <div class="form-group">
+            <label for="os-acrescimo">Acréscimo (R$)</label>
+            <input type="number" id="os-acrescimo" class="form-input" step="0.01" min="0" value="0.00">
+          </div>
+        </div>
+        <div class="total-box">
+          <span>Total:</span>
+          <strong id="os-total">R$ 0,00</strong>
+        </div>
+
+        <!-- Pagamento -->
+        <h4 class="form-section">Pagamento</h4>
+        <div class="form-group form-check">
+          <input type="checkbox" id="os-pago">
+          <label for="os-pago">Marcar como Pago</label>
+        </div>
+        <div class="form-group">
+          <label for="os-forma-pagamento">Forma de Pagamento</label>
+          <select id="os-forma-pagamento" class="form-input">
+            <option value="">— Selecione —</option>
+            <option value="Dinheiro">Dinheiro</option>
+            <option value="Pix">Pix</option>
+            <option value="Cartão de Débito">Cartão de Débito</option>
+            <option value="Cartão de Crédito">Cartão de Crédito</option>
+            <option value="Boleto">Boleto</option>
+            <option value="Outros">Outros</option>
+          </select>
+        </div>
+
+        <!-- Assinatura -->
+        <h4 class="form-section">Assinatura do Cliente</h4>
+        <div class="signature-wrap">
+          <canvas id="signature-canvas"></canvas>
+          <button type="button" class="btn btn-secondary btn-small" id="btn-limpar-assinatura">Limpar Assinatura</button>
+        </div>
+
+        <!-- Ações -->
+        <div class="modal-actions sticky">
+          <button type="button" class="btn btn-secondary" data-close="modal-os">Cancelar</button>
+          <button type="button" class="btn btn-secondary" id="btn-gerar-pdf">📄 Gerar PDF</button>
+          <button type="submit" class="btn btn-primary">Salvar OS</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: CONFIRMAÇÃO ============ -->
+  <div class="modal" id="modal-confirm" hidden>
+    <div class="modal-box small">
+      <div class="modal-header">
+        <h3 id="modal-confirm-titulo">Confirmar</h3>
+        <button class="btn btn-close" data-close="modal-confirm">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="modal-confirm-msg">Tem certeza?</p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close="modal-confirm">Cancelar</button>
+          <button type="button" class="btn btn-danger" id="btn-confirm-ok">Confirmar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ TOAST ============ -->
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- ============ LOADING OVERLAY ============ -->
+  <div id="loading" class="loading" hidden>
+    <div class="spinner"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
