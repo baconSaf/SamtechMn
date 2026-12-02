@@ -1209,9 +1209,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     toast('Erro ao abrir o banco de dados', 'error');
   }
 
-  // Registrar Service Worker
+  // Registrar Service Worker (caminho relativo — compatível com GitHub Pages em subpasta)
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js')
+    navigator.serviceWorker.register('./sw.js')
       .then(reg => console.log('[SamTech] SW registrado', reg.scope))
       .catch(err => console.warn('[SamTech] SW falhou', err));
   }
