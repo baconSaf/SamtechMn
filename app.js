@@ -1,6 +1,5 @@
 /* =========================================================
-   SAMTECH — app.js
-   Banco IndexedDB via Dexie + lógica completa do app
+   SAMTECH — app.js (ATUALIZADO)
    ========================================================= */
 
 // =========================================================
@@ -64,7 +63,22 @@ function openModal(id)  { $('#' + id).hidden = false; }
 function closeModal(id) { $('#' + id).hidden = true; }
 
 // =========================================================
-// 3. MODAL DE CONFIRMAÇÃO
+// 3. CRIPTOGRAFIA SIMPLES PARA QR CODE
+// =========================================================
+const SECRET_KEY = 'SamTechSecretKey2024';
+function gerarHash(idOS, idCliente) {
+  const str = `${idOS}-${idCliente}-${SECRET_KEY}`;
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return Math.abs(hash).toString(16).substring(0, 8).toUpperCase();
+}
+
+// =========================================================
+// 4. MODAL DE CONFIRMAÇÃO
 // =========================================================
 let confirmCallback = null;
 function confirmar(msg, callback) {
@@ -82,13 +96,12 @@ $('#btn-confirm-ok').addEventListener('click', () => {
   }
 });
 
-// Fechar modais via data-close
 $$('[data-close]').forEach(btn => {
   btn.addEventListener('click', () => closeModal(btn.dataset.close));
 });
 
 // =========================================================
-// 4. NAVEGAÇÃO
+// 5. NAVEGAÇÃO
 // =========================================================
 function navegar(screen) {
   $$('.screen').forEach(s => s.classList.remove('active'));
@@ -102,6 +115,7 @@ function navegar(screen) {
   else if (screen === 'estoque')    renderEstoque();
   else if (screen === 'os')         renderOSList();
   else if (screen === 'relatorios') renderRelatorios();
+  else if (screen === 'validar')    renderValidar();
 }
 
 $$('.nav-item').forEach(btn => {
@@ -109,7 +123,7 @@ $$('.nav-item').forEach(btn => {
 });
 
 // =========================================================
-// 5. HOME
+// 6. HOME
 // =========================================================
 async function renderHome() {
   try {
@@ -128,17 +142,13 @@ async function renderHome() {
     const alerta = $('#home-alerta-estoque');
     if (baixas.length > 0) {
       alerta.hidden = false;
-      $('#home-alerta-estoque-txt').textContent =
-        baixas.length + ' peça(s) com estoque baixo. Confira em Relatórios.';
+      $('#home-alerta-estoque-txt').textContent = baixas.length + ' peça(s) com estoque baixo. Confira em Relatórios.';
     } else {
       alerta.hidden = true;
     }
-  } catch (err) {
-    console.error('Erro ao carregar home', err);
-  }
+  } catch (err) { console.error('Erro ao carregar home', err); }
 }
 
-// Quick actions da Home
 $$('[data-action]').forEach(btn => {
   btn.addEventListener('click', () => {
     const a = btn.dataset.action;
@@ -149,7 +159,7 @@ $$('[data-action]').forEach(btn => {
 });
 
 // =========================================================
-// 6. CLIENTES
+// 7. CLIENTES
 // =========================================================
 async function renderClientes() {
   const clientes = await db.clientes.orderBy('nome').toArray();
@@ -234,7 +244,7 @@ $('#form-cliente').addEventListener('submit', async (e) => {
 });
 
 // =========================================================
-// 7. MARCAS
+// 8. MARCAS & MODELOS
 // =========================================================
 async function renderMarcas() {
   const marcas = await db.marcas.orderBy('nome').toArray();
@@ -302,24 +312,15 @@ $('#form-marca').addEventListener('submit', async (e) => {
   renderMarcas();
 });
 
-// =========================================================
-// 8. MODELOS
-// =========================================================
 async function renderModelos() {
-  const [modelos, marcas] = await Promise.all([
-    db.modelos.toArray(),
-    db.marcas.toArray()
-  ]);
+  const [modelos, marcas] = await Promise.all([db.modelos.toArray(), db.marcas.toArray()]);
   const marcaMap = Object.fromEntries(marcas.map(m => [m.id, m.nome]));
   const lista = $('#lista-modelos');
   if (modelos.length === 0) {
     lista.innerHTML = '<li class="list-empty">Nenhum modelo cadastrado.</li>';
     return;
   }
-  modelos.sort((a, b) =>
-    (marcaMap[a.marcaId] || '').localeCompare(marcaMap[b.marcaId] || '') ||
-    a.nome.localeCompare(b.nome)
-  );
+  modelos.sort((a, b) => (marcaMap[a.marcaId] || '').localeCompare(marcaMap[b.marcaId] || '') || a.nome.localeCompare(b.nome));
   lista.innerHTML = modelos.map(m => `
     <li data-id="${m.id}">
       <div style="flex:1;min-width:0">
@@ -354,8 +355,7 @@ async function abrirModalModelo(id) {
   $('#modal-modelo-titulo').textContent = 'Novo Modelo';
   const marcas = await db.marcas.orderBy('nome').toArray();
   const sel = $('#modelo-marca');
-  sel.innerHTML = '<option value="">— Selecione —</option>' +
-    marcas.map(m => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
+  sel.innerHTML = '<option value="">— Selecione —</option>' + marcas.map(m => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
   if (id) {
     const m = await db.modelos.get(id);
     if (m) {
@@ -376,10 +376,7 @@ $('#form-modelo').addEventListener('submit', async (e) => {
   const id = $('#modelo-id').value ? Number($('#modelo-id').value) : null;
   const marcaId = Number($('#modelo-marca').value);
   const nome = $('#modelo-nome').value.trim();
-  if (!marcaId || !nome) {
-    toast('Informe marca e nome', 'error');
-    return;
-  }
+  if (!marcaId || !nome) { toast('Informe marca e nome', 'error'); return; }
   if (id) {
     await db.modelos.update(id, { marcaId, nome });
     toast('Modelo atualizado', 'success');
@@ -397,15 +394,10 @@ $('#form-modelo').addEventListener('submit', async (e) => {
 async function renderPecas() {
   const pecas = await db.pecas.toArray();
   const busca = ($('#busca-pecas').value || '').toLowerCase().trim();
-  const filtradas = pecas.filter(p =>
-    !busca || p.nome.toLowerCase().includes(busca) || (p.categoria || '').toLowerCase().includes(busca)
-  );
+  const filtradas = pecas.filter(p => !busca || p.nome.toLowerCase().includes(busca) || (p.categoria || '').toLowerCase().includes(busca));
   filtradas.sort((a, b) => a.nome.localeCompare(b.nome));
   const lista = $('#lista-pecas');
-  if (filtradas.length === 0) {
-    lista.innerHTML = '<li class="list-empty">Nenhuma peça encontrada.</li>';
-    return;
-  }
+  if (filtradas.length === 0) { lista.innerHTML = '<li class="list-empty">Nenhuma peça encontrada.</li>'; return; }
   lista.innerHTML = filtradas.map(p => {
     const low = (p.quantidade || 0) <= 2;
     return `
@@ -425,9 +417,7 @@ async function renderPecas() {
     </li>`;
   }).join('');
 
-  lista.querySelectorAll('[data-edit]').forEach(b => {
-    b.addEventListener('click', () => abrirModalPeca(Number(b.dataset.edit)));
-  });
+  lista.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => abrirModalPeca(Number(b.dataset.edit))));
   lista.querySelectorAll('[data-del]').forEach(b => {
     b.addEventListener('click', () => {
       const id = Number(b.dataset.del);
@@ -441,20 +431,16 @@ async function renderPecas() {
   });
 }
 
-async function renderEstoque() {
-  renderPecas();
-  renderMarcas();
-  renderModelos();
-}
-
+async function renderEstoque() { renderPecas(); renderMarcas(); renderModelos(); }
 $('#busca-pecas').addEventListener('input', renderPecas);
 
-// Tabs
 $$('.tab').forEach(tab => {
   tab.addEventListener('click', () => {
-    $$('.tab').forEach(t => t.classList.remove('active'));
-    $$('.tab-content').forEach(c => c.classList.remove('active'));
+    const parent = tab.closest('.tabs');
+    parent.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
+    const screen = tab.closest('.screen');
+    screen.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
     const target = $('#tab-' + tab.dataset.tab);
     if (target) target.classList.add('active');
   });
@@ -467,13 +453,8 @@ async function abrirModalPeca(id) {
   $('#peca-quantidade').value = '0';
   $('#peca-preco-custo').value = '0.00';
   $('#peca-preco-venda').value = '0.00';
-
-  const [marcas, modelos] = await Promise.all([
-    db.marcas.orderBy('nome').toArray(),
-    db.modelos.toArray()
-  ]);
+  const [marcas, modelos] = await Promise.all([db.marcas.orderBy('nome').toArray(), db.modelos.toArray()]);
   const marcaMap = Object.fromEntries(marcas.map(m => [m.id, m.nome]));
-
   let selecionados = [];
   if (id) {
     const p = await db.pecas.get(id);
@@ -488,23 +469,13 @@ async function abrirModalPeca(id) {
       $('#modal-peca-titulo').textContent = 'Editar Peça';
     }
   }
-
   const list = $('#peca-modelos-list');
   if (modelos.length === 0) {
     list.innerHTML = '<div class="muted" style="padding:6px">Cadastre marcas e modelos primeiro.</div>';
   } else {
-    modelos.sort((a, b) =>
-      (marcaMap[a.marcaId] || '').localeCompare(marcaMap[b.marcaId] || '') ||
-      a.nome.localeCompare(b.nome)
-    );
-    list.innerHTML = modelos.map(m => `
-      <label>
-        <input type="checkbox" value="${m.id}" ${selecionados.includes(m.id) ? 'checked' : ''}>
-        ${escapeHtml((marcaMap[m.marcaId] || '') + ' ' + m.nome)}
-      </label>
-    `).join('');
+    modelos.sort((a, b) => (marcaMap[a.marcaId] || '').localeCompare(marcaMap[b.marcaId] || '') || a.nome.localeCompare(b.nome));
+    list.innerHTML = modelos.map(m => `<label><input type="checkbox" value="${m.id}" ${selecionados.includes(m.id) ? 'checked' : ''}> ${escapeHtml((marcaMap[m.marcaId] || '') + ' ' + m.nome)}</label>`).join('');
   }
-
   openModal('modal-peca');
   setTimeout(() => $('#peca-nome').focus(), 100);
 }
@@ -514,20 +485,16 @@ $('#btn-nova-peca').addEventListener('click', () => abrirModalPeca());
 $('#form-peca').addEventListener('submit', async (e) => {
   e.preventDefault();
   const id = $('#peca-id').value ? Number($('#peca-id').value) : null;
-  const modelosIds = Array.from($('#peca-modelos-list').querySelectorAll('input:checked'))
-    .map(inp => Number(inp.value));
+  const modelosIds = Array.from($('#peca-modelos-list').querySelectorAll('input:checked')).map(inp => Number(inp.value));
   const data = {
-    nome:        $('#peca-nome').value.trim(),
-    categoria:   $('#peca-categoria').value,
-    quantidade:  Number($('#peca-quantidade').value) || 0,
-    precoCusto:  Number($('#peca-preco-custo').value) || 0,
-    precoVenda:  Number($('#peca-preco-venda').value) || 0,
+    nome: $('#peca-nome').value.trim(),
+    categoria: $('#peca-categoria').value,
+    quantidade: Number($('#peca-quantidade').value) || 0,
+    precoCusto: Number($('#peca-preco-custo').value) || 0,
+    precoVenda: Number($('#peca-preco-venda').value) || 0,
     modelosIds
   };
-  if (!data.nome) {
-    toast('Informe o nome da peça', 'error');
-    return;
-  }
+  if (!data.nome) { toast('Informe o nome da peça', 'error'); return; }
   if (id) {
     await db.pecas.update(id, data);
     toast('Peça atualizada', 'success');
@@ -545,21 +512,13 @@ $('#form-peca').addEventListener('submit', async (e) => {
 // =========================================================
 let osItens = [];
 let osEditando = null;
-let signaturePad = null;
-let signatureInitialData = null;
 
 async function renderOSList() {
-  const [ordens, clientes] = await Promise.all([
-    db.ordens.toArray(),
-    db.clientes.toArray()
-  ]);
+  const [ordens, clientes] = await Promise.all([db.ordens.toArray(), db.clientes.toArray()]);
   const clienteMap = Object.fromEntries(clientes.map(c => [c.id, c.nome]));
   ordens.sort((a, b) => (b.dataEntrada || '').localeCompare(a.dataEntrada || '') || b.id - a.id);
   const lista = $('#lista-os');
-  if (ordens.length === 0) {
-    lista.innerHTML = '<li class="list-empty">Nenhuma OS cadastrada.</li>';
-    return;
-  }
+  if (ordens.length === 0) { lista.innerHTML = '<li class="list-empty">Nenhuma OS cadastrada.</li>'; return; }
   lista.innerHTML = ordens.map(o => `
     <li data-id="${o.id}">
       <div style="flex:1;min-width:0">
@@ -576,9 +535,7 @@ async function renderOSList() {
     </li>
   `).join('');
 
-  lista.querySelectorAll('[data-edit]').forEach(b => {
-    b.addEventListener('click', () => abrirModalOS(Number(b.dataset.edit)));
-  });
+  lista.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => abrirModalOS(Number(b.dataset.edit))));
   lista.querySelectorAll('[data-del]').forEach(b => {
     b.addEventListener('click', () => {
       const id = Number(b.dataset.del);
@@ -597,41 +554,46 @@ $('#btn-nova-os').addEventListener('click', () => abrirModalOS());
 async function abrirModalOS(id) {
   $('#form-os').reset();
   $('#os-id').value = '';
+  $('#os-editando-id').value = '';
   $('#modal-os-titulo').textContent = 'Nova Ordem de Serviço';
   osItens = [];
   osEditando = null;
-  signatureInitialData = null;
 
-  const [clientes, marcas] = await Promise.all([
-    db.clientes.orderBy('nome').toArray(),
-    db.marcas.orderBy('nome').toArray()
-  ]);
-  $('#os-cliente').innerHTML = '<option value="">— Selecione —</option>' +
-    clientes.map(c => `<option value="${c.id}">${escapeHtml(c.nome)}${c.contato ? ' — ' + escapeHtml(c.contato) : ''}</option>`).join('');
-  $('#os-marca').innerHTML = '<option value="">— Selecione —</option>' +
-    marcas.map(m => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
+  // Popular Selects de Marcas no Filtro
+  const marcas = await db.marcas.orderBy('nome').toArray();
+  $('#os-marca-filtro').innerHTML = '<option value="">— Todas —</option>' + marcas.map(m => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
+  $('#os-modelo-filtro').innerHTML = '<option value="">— Todos —</option>';
+
+  // Popular Select de Peças
+  await atualizarPecasSelect();
 
   $('#os-data-entrada').value = todayISO();
   $('#os-garantia').value = '3';
   $('#os-status').value = 'Orçamento';
   $('#os-pago').checked = false;
+  $('#os-ocultar-valores').checked = false;
   $('#os-forma-pagamento').value = '';
   $('#os-desconto').value = '0.00';
   $('#os-acrescimo').value = '0.00';
-
-  await atualizarModelosSelect();
-  await atualizarPecasSelect();
+  $('#os-cliente-busca').value = '';
+  $('#os-cliente').value = '';
+  $('#os-cliente-sugestoes').hidden = true;
 
   if (id) {
     const o = await db.ordens.get(id);
     if (o) {
       osEditando = o;
       $('#os-id').value = o.id;
+      $('#os-editando-id').value = o.id;
       $('#modal-os-titulo').textContent = 'Editar OS #' + o.id;
-      $('#os-cliente').value = o.clienteId;
-      $('#os-marca').value = o.marcaId;
-      await atualizarModelosSelect();
-      $('#os-modelo').value = o.modeloId;
+      
+      // Setar Cliente com busca
+      const cliente = await db.clientes.get(o.clienteId);
+      if (cliente) {
+        $('#os-cliente').value = cliente.id;
+        $('#os-cliente-busca').value = `${cliente.nome} (${cliente.contato || ''})`;
+      }
+      
       $('#os-defeito').value = o.defeito || '';
       $('#os-data-entrada').value = o.dataEntrada || todayISO();
       $('#os-garantia').value = o.garantia != null ? o.garantia : 3;
@@ -639,11 +601,12 @@ async function abrirModalOS(id) {
       $('#os-desconto').value = o.desconto || 0;
       $('#os-acrescimo').value = o.acrescimo || 0;
       $('#os-pago').checked = !!o.pago;
+      $('#os-ocultar-valores').checked = !!o.ocultarValores;
       $('#os-forma-pagamento').value = o.formaPagamento || '';
+      
       osItens = (o.itens || []).map(i => ({ ...i }));
       renderItensOS();
-      await atualizarPecasSelect();
-      if (o.assinatura) signatureInitialData = o.assinatura;
+      await atualizarPecasSelect(o.marcaId, o.modeloId);
     }
   } else {
     renderItensOS();
@@ -651,98 +614,86 @@ async function abrirModalOS(id) {
 
   atualizarTotalOS();
   openModal('modal-os');
-
-  setTimeout(() => {
-    if ($('#modal-os').hidden) return;
-    const canvas = $('#signature-canvas');
-    resizeCanvas(canvas);
-    if (!signaturePad) {
-      signaturePad = new SignaturePad(canvas, {
-        backgroundColor: 'rgba(255,255,255,0)',
-        penColor: '#0b1a26',
-        minWidth: 0.8,
-        maxWidth: 2.5
-      });
-    } else {
-      signaturePad.clear();
-    }
-    if (signatureInitialData) {
-      signaturePad.fromDataURL(signatureInitialData);
-      signatureInitialData = null;
-    }
-  }, 80);
 }
 
-function resizeCanvas(canvas) {
-  const ratio = Math.max(window.devicePixelRatio || 1, 1);
-  const rect = canvas.getBoundingClientRect();
-  canvas.width  = rect.width  * ratio;
-  canvas.height = rect.height * ratio;
-  canvas.getContext('2d').scale(ratio, ratio);
-}
+// Busca de Clientes
+const sugestoesCliente = $('#os-cliente-sugestoes');
+const inputBuscaCliente = $('#os-cliente-busca');
 
-window.addEventListener('resize', () => {
-  const canvas = $('#signature-canvas');
-  if (canvas && !$('#modal-os').hidden && signaturePad) {
-    const hasData = !signaturePad.isEmpty();
-    const data = hasData ? signaturePad.toDataURL() : null;
-    resizeCanvas(canvas);
-    if (data) signaturePad.fromDataURL(data);
-  }
-});
-
-$('#btn-limpar-assinatura').addEventListener('click', () => {
-  if (signaturePad) signaturePad.clear();
-});
-
-async function atualizarModelosSelect() {
-  const marcaId = Number($('#os-marca').value);
-  const sel = $('#os-modelo');
-  if (!marcaId) {
-    sel.innerHTML = '<option value="">— Selecione a marca primeiro —</option>';
+inputBuscaCliente.addEventListener('input', async (e) => {
+  const termo = e.target.value.toLowerCase().trim();
+  if (termo.length < 2) { sugestoesCliente.hidden = true; return; }
+  
+  const clientes = await db.clientes.toArray();
+  const filtrados = clientes.filter(c => c.nome.toLowerCase().includes(termo) || (c.contato || '').includes(termo)).slice(0, 10);
+  
+  if (filtrados.length === 0) {
+    sugestoesCliente.innerHTML = '<li style="color:var(--text-muted);cursor:default">Nenhum cliente encontrado.</li>';
+    sugestoesCliente.hidden = false;
     return;
   }
-  const modelos = await db.modelos.where('marcaId').equals(marcaId).toArray();
-  modelos.sort((a, b) => a.nome.localeCompare(b.nome));
-  sel.innerHTML = '<option value="">— Selecione —</option>' +
-    modelos.map(m => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
-}
+  
+  sugestoesCliente.innerHTML = filtrados.map(c => `<li data-id="${c.id}" data-nome="${escapeHtml(c.nome)}" data-contato="${escapeHtml(c.contato || '')}"><strong>${escapeHtml(c.nome)}</strong> <span class="muted" style="margin-left:5px">${escapeHtml(c.contato || '')}</span></li>`).join('');
+  sugestoesCliente.hidden = false;
+});
 
-async function atualizarPecasSelect() {
-  const modeloId = Number($('#os-modelo').value);
-  let pecas = await db.pecas.orderBy('nome').toArray();
-  if (modeloId) {
-    pecas = pecas.filter(p =>
-      !p.modelosIds || p.modelosIds.length === 0 || p.modelosIds.includes(modeloId)
-    );
+sugestoesCliente.addEventListener('click', (e) => {
+  const li = e.target.closest('li');
+  if (!li || !li.dataset.id) return;
+  $('#os-cliente').value = li.dataset.id;
+  inputBuscaCliente.value = `${li.dataset.nome} (${li.dataset.contato})`;
+  sugestoesCliente.hidden = true;
+});
+
+document.addEventListener('click', (e) => {
+  if (!inputBuscaCliente.contains(e.target) && !sugestoesCliente.contains(e.target)) {
+    sugestoesCliente.hidden = true;
   }
+});
+
+// Filtros de Marca/Modelo na OS
+$('#os-marca-filtro').addEventListener('change', async () => {
+  const marcaId = Number($('#os-marca-filtro').value);
+  const selModelo = $('#os-modelo-filtro');
+  if (!marcaId) {
+    selModelo.innerHTML = '<option value="">— Todos —</option>';
+  } else {
+    const modelos = await db.modelos.where('marcaId').equals(marcaId).toArray();
+    selModelo.innerHTML = '<option value="">— Todos —</option>' + modelos.map(m => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
+  }
+  await atualizarPecasSelect();
+});
+
+$('#os-modelo-filtro').addEventListener('change', atualizarPecasSelect);
+
+async function atualizarPecasSelect(marcaId = null, modeloId = null) {
+  if (!marcaId) marcaId = Number($('#os-marca-filtro').value);
+  if (!modeloId) modeloId = Number($('#os-modelo-filtro').value);
+  
+  let pecas = await db.pecas.orderBy('nome').toArray();
+  
+  if (modeloId) {
+    pecas = pecas.filter(p => p.modelosIds && p.modelosIds.includes(modeloId));
+  } else if (marcaId) {
+    // Se só a marca foi selecionada, busca modelos da marca para filtrar as peças
+    const modelos = await db.modelos.where('marcaId').equals(marcaId).toArray();
+    const idsModelos = modelos.map(m => m.id);
+    pecas = pecas.filter(p => p.modelosIds && p.modelosIds.some(id => idsModelos.includes(id)));
+  }
+  
   const sel = $('#os-select-peca');
   if (pecas.length === 0) {
     sel.innerHTML = '<option value="">— Nenhuma peça compatível —</option>';
     return;
   }
-  sel.innerHTML = '<option value="">— Selecione uma peça —</option>' +
-    pecas.map(p => `<option value="${p.id}">${escapeHtml(p.nome)} (Est: ${p.quantidade || 0}) — ${money(p.precoVenda)}</option>`).join('');
+  sel.innerHTML = '<option value="">— Selecione uma peça —</option>' + pecas.map(p => `<option value="${p.id}">${escapeHtml(p.nome)} (Est: ${p.quantidade || 0}) — ${money(p.precoVenda)}</option>`).join('');
 }
-
-$('#os-marca').addEventListener('change', async () => {
-  await atualizarModelosSelect();
-  await atualizarPecasSelect();
-});
-$('#os-modelo').addEventListener('change', atualizarPecasSelect);
 
 // Adicionar Mão de Obra
 $('#btn-add-mao-obra').addEventListener('click', () => {
   const valor = Number($('#os-mao-obra').value);
-  if (!valor || valor <= 0) {
-    toast('Informe o valor da mão de obra', 'error');
-    return;
-  }
-  osItens.push({
-    tipo: 'mao-obra',
-    descricao: 'Mão de Obra',
-    valor
-  });
+  if (!valor || valor <= 0) { toast('Informe o valor da mão de obra', 'error'); return; }
+  osItens.push({ tipo: 'mao-obra', descricao: 'Mão de Obra', valor });
   $('#os-mao-obra').value = '';
   renderItensOS();
   atualizarTotalOS();
@@ -751,22 +702,11 @@ $('#btn-add-mao-obra').addEventListener('click', () => {
 // Adicionar Peça
 $('#btn-add-peca').addEventListener('click', async () => {
   const pecaId = Number($('#os-select-peca').value);
-  if (!pecaId) {
-    toast('Selecione uma peça', 'error');
-    return;
-  }
+  if (!pecaId) { toast('Selecione uma peça', 'error'); return; }
   const peca = await db.pecas.get(pecaId);
   if (!peca) return;
-  if ((peca.quantidade || 0) <= 0) {
-    toast('Sem estoque! Item adicionado sem baixa.', 'error');
-  }
-  osItens.push({
-    tipo: 'peca',
-    pecaId: peca.id,
-    nome: peca.nome,
-    valor: peca.precoVenda || 0,
-    quantidade: 1
-  });
+  if ((peca.quantidade || 0) <= 0) toast('Sem estoque! Item adicionado sem baixa.', 'error');
+  osItens.push({ tipo: 'peca', pecaId: peca.id, nome: peca.nome, valor: peca.precoVenda || 0, quantidade: 1 });
   $('#os-select-peca').value = '';
   renderItensOS();
   atualizarTotalOS();
@@ -774,17 +714,12 @@ $('#btn-add-peca').addEventListener('click', async () => {
 
 function renderItensOS() {
   const ul = $('#os-lista-itens');
-  if (osItens.length === 0) {
-    ul.innerHTML = '<li class="list-empty">Nenhum item adicionado.</li>';
-    return;
-  }
+  if (osItens.length === 0) { ul.innerHTML = '<li class="list-empty">Nenhum item adicionado.</li>'; return; }
   ul.innerHTML = osItens.map((it, idx) => `
     <li>
       <div style="flex:1;min-width:0">
         <strong>${escapeHtml(it.descricao || it.nome)}</strong>
-        <span class="muted" style="margin-left:6px;font-size:.75rem">
-          ${it.tipo === 'peca' ? 'Peça' : 'Mão de Obra'}
-        </span>
+        <span class="muted" style="margin-left:6px;font-size:.75rem">${it.tipo === 'peca' ? 'Peça' : 'Mão de Obra'}</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px">
         <span style="font-weight:700">${money((it.valor || 0) * (it.quantidade || 1))}</span>
@@ -802,9 +737,7 @@ function renderItensOS() {
   });
 }
 
-function calcularSubtotal() {
-  return osItens.reduce((s, it) => s + (it.valor || 0) * (it.quantidade || 1), 0);
-}
+function calcularSubtotal() { return osItens.reduce((s, it) => s + (it.valor || 0) * (it.quantidade || 1), 0); }
 
 function atualizarTotalOS() {
   const subtotal = calcularSubtotal();
@@ -820,294 +753,287 @@ $('#os-acrescimo').addEventListener('input', atualizarTotalOS);
 // Salvar OS
 $('#form-os').addEventListener('submit', async (e) => {
   e.preventDefault();
-
   const clienteId = Number($('#os-cliente').value);
-  const marcaId   = Number($('#os-marca').value);
-  const modeloId  = Number($('#os-modelo').value);
-  const defeito   = $('#os-defeito').value.trim();
+  const defeito = $('#os-defeito').value.trim();
   const dataEntrada = $('#os-data-entrada').value;
-  const garantia  = Number($('#os-garantia').value) || 0;
-  const status    = $('#os-status').value;
-
-  if (!clienteId || !marcaId || !modeloId || !defeito || !dataEntrada) {
-    toast('Preencha todos os campos obrigatórios', 'error');
+  
+  if (!clienteId || !defeito || !dataEntrada) {
+    toast('Preencha cliente, defeito e data', 'error');
     return;
   }
 
-  const desconto  = Number($('#os-desconto').value)  || 0;
+  const garantia = Number($('#os-garantia').value) || 0;
+  const status = $('#os-status').value;
+  const desconto = Number($('#os-desconto').value) || 0;
   const acrescimo = Number($('#os-acrescimo').value) || 0;
-  const subtotal  = calcularSubtotal();
-  const total     = Math.max(0, subtotal - desconto + acrescimo);
-  const pago      = $('#os-pago').checked;
+  const subtotal = calcularSubtotal();
+  const total = Math.max(0, subtotal - desconto + acrescimo);
+  const pago = $('#os-pago').checked;
+  const ocultarValores = $('#os-ocultar-valores').checked;
   const formaPagamento = $('#os-forma-pagamento').value;
-  const assinatura = (signaturePad && !signaturePad.isEmpty()) ? signaturePad.toDataURL() : null;
+
+  // Pega o primeiro item para Marca/Modelo (compatibilidade antiga)
+  const pecaItem = osItens.find(i => i.tipo === 'peca');
+  let marcaId = 0, modeloId = 0;
+  if (pecaItem) {
+    const p = await db.pecas.get(pecaItem.pecaId);
+    if (p && p.modelosIds && p.modelosIds.length > 0) {
+      modeloId = p.modelosIds[0];
+      const m = await db.modelos.get(modeloId);
+      if (m) marcaId = m.marcaId;
+    }
+  }
 
   const osData = {
     clienteId, marcaId, modeloId, defeito, dataEntrada, garantia, status,
-    desconto, acrescimo, subtotal, total, pago, formaPagamento,
+    desconto, acrescimo, subtotal, total, pago, ocultarValores, formaPagamento,
     itens: osItens.map(it => ({ ...it })),
-    assinatura,
     atualizadoEm: new Date().toISOString()
   };
 
   showLoading(true);
   try {
     const id = $('#os-id').value ? Number($('#os-id').value) : null;
-
-    // Se editando, devolve estoque antigo
+    
     if (id && osEditando && Array.isArray(osEditando.itens)) {
       for (const it of osEditando.itens) {
         if (it.tipo === 'peca' && it.pecaId) {
           const peca = await db.pecas.get(it.pecaId);
-          if (peca) {
-            await db.pecas.update(it.pecaId, {
-              quantidade: (peca.quantidade || 0) + (it.quantidade || 1)
-            });
-          }
+          if (peca) await db.pecas.update(it.pecaId, { quantidade: (peca.quantidade || 0) + (it.quantidade || 1) });
         }
       }
     }
 
-    // Baixa nas novas peças
     for (const it of osItens) {
       if (it.tipo === 'peca' && it.pecaId) {
         const peca = await db.pecas.get(it.pecaId);
         if (peca && (peca.quantidade || 0) > 0) {
           const baixa = Math.min(it.quantidade || 1, peca.quantidade || 0);
-          await db.pecas.update(it.pecaId, {
-            quantidade: (peca.quantidade || 0) - baixa
-          });
+          await db.pecas.update(it.pecaId, { quantidade: (peca.quantidade || 0) - baixa });
         }
       }
     }
 
     if (id) {
+      osData.hashValidacao = gerarHash(id, clienteId); // Salva hash se editou
       await db.ordens.update(id, osData);
       toast('OS atualizada', 'success');
     } else {
       osData.criadoEm = new Date().toISOString();
-      await db.ordens.add(osData);
+      const newId = await db.ordens.add(osData);
+      osData.hashValidacao = gerarHash(newId, clienteId);
+      await db.ordens.update(newId, { hashValidacao: osData.hashValidacao });
       toast('OS cadastrada', 'success');
     }
-
     closeModal('modal-os');
     renderOSList();
     renderHome();
-  } catch (err) {
-    console.error(err);
-    toast('Erro ao salvar OS', 'error');
-  } finally {
-    showLoading(false);
-  }
+  } catch (err) { console.error(err); toast('Erro ao salvar OS', 'error'); } finally { showLoading(false); }
 });
 
 // =========================================================
-// 11. GERAR PDF
+// 11. GERAR PDF (COM QR CODE E OPÇÃO DE OCULTAR VALORES)
 // =========================================================
 $('#btn-gerar-pdf').addEventListener('click', async () => {
   try {
-    if (!window.jspdf || !window.jspdf.jsPDF) {
-      toast('Biblioteca PDF não carregada', 'error');
-      return;
-    }
+    if (!window.jspdf || !window.jspdf.jsPDF) { toast('Biblioteca PDF não carregada', 'error'); return; }
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: 'mm', format: 'a4' });
     const pageW = 210, pageH = 297;
     let y = 15;
 
     const clienteId = Number($('#os-cliente').value);
-    const marcaId   = Number($('#os-marca').value);
-    const modeloId  = Number($('#os-modelo').value);
-    const [cliente, marca, modelo] = await Promise.all([
-      clienteId ? db.clientes.get(clienteId) : null,
-      marcaId   ? db.marcas.get(marcaId)     : null,
-      modeloId  ? db.modelos.get(modeloId)   : null
-    ]);
-
+    const [cliente] = await Promise.all([clienteId ? db.clientes.get(clienteId) : null]);
     const defeito = $('#os-defeito').value.trim();
     const dataEntrada = $('#os-data-entrada').value;
     const garantia = Number($('#os-garantia').value) || 0;
-    const status   = $('#os-status').value;
+    const status = $('#os-status').value;
     const desconto = Number($('#os-desconto').value) || 0;
     const acrescimo = Number($('#os-acrescimo').value) || 0;
     const subtotal = calcularSubtotal();
-    const total    = Math.max(0, subtotal - desconto + acrescimo);
-    const pago     = $('#os-pago').checked;
+    const total = Math.max(0, subtotal - desconto + acrescimo);
+    const pago = $('#os-pago').checked;
+    const ocultarValores = $('#os-ocultar-valores').checked;
     const formaPagamento = $('#os-forma-pagamento').value;
+    const osId = $('#os-id').value ? Number($('#os-id').value) : 'NOVO';
+    const hashValidacao = osId !== 'NOVO' ? gerarHash(osId, clienteId) : 'PENDENTE';
 
-    // Header azul
-    doc.setFillColor(0, 119, 182);
-    doc.rect(0, 0, pageW, 22, 'F');
-    doc.setFillColor(0, 180, 216);
-    doc.circle(18, 11, 6, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(16);
-    doc.text('S', 18, 13, { align: 'center' });
-    doc.setFontSize(16);
-    doc.text('SamTech', 30, 12);
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    doc.text('Assistência Técnica — Ordem de Serviço', 30, 17);
+    // Header
+    doc.setFillColor(0, 119, 182); doc.rect(0, 0, pageW, 22, 'F');
+    doc.setFillColor(0, 180, 216); doc.circle(18, 11, 6, 'F');
+    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('S', 18, 13, { align: 'center' });
+    doc.setFontSize(16); doc.text('SamTech', 30, 12);
+    doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.text('Assistência Técnica — Ordem de Serviço', 30, 17);
 
-    y = 30;
-    doc.setTextColor(0, 0, 0);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
-    doc.text('ORDEM DE SERVIÇO', pageW / 2, y, { align: 'center' });
-    y += 6;
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`Data: ${formatDate(dataEntrada)}  |  Status: ${status}  |  Garantia: ${garantia} meses`, pageW / 2, y, { align: 'center' });
+    y = 30; doc.setTextColor(0, 0, 0); doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text('ORDEM DE SERVIÇO', pageW / 2, y, { align: 'center' });
+    y += 6; doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.text(`Data: ${formatDate(dataEntrada)}  |  Status: ${status}  |  Garantia: ${garantia} meses`, pageW / 2, y, { align: 'center' });
+    y += 8; doc.setDrawColor(0, 119, 182); doc.setLineWidth(0.5); doc.line(15, y, 195, y); y += 5;
 
-    y += 8;
-    doc.setDrawColor(0, 119, 182);
-    doc.setLineWidth(0.5);
-    doc.line(15, y, 195, y);
-    y += 5;
-
-    // Cliente
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11);
-    doc.text('Cliente', 15, y);
-    y += 5;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.text('Nome: ' + (cliente?.nome || '—'), 15, y);
-    y += 5;
-    doc.text('Contato: ' + (cliente?.contato || '—'), 15, y);
-    if (cliente?.endereco) { y += 5; doc.text('Endereço: ' + cliente.endereco, 15, y); }
-
-    y += 7;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11);
-    doc.text('Aparelho', 15, y);
-    y += 5;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.text('Marca: ' + (marca?.nome || '—'), 15, y); y += 5;
-    doc.text('Modelo: ' + (modelo?.nome || '—'), 15, y); y += 5;
+    // Cliente e Aparelho
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('Cliente', 15, y); y += 5;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text('Nome: ' + (cliente?.nome || '—'), 15, y); y += 5;
+    doc.text('Contato: ' + (cliente?.contato || '—'), 15, y); y += 5;
+    
     const defeitoLines = doc.splitTextToSize('Defeito relatado: ' + (defeito || '—'), 180);
-    doc.text(defeitoLines, 15, y);
-    y += defeitoLines.length * 4.5 + 3;
+    doc.text(defeitoLines, 15, y); y += defeitoLines.length * 4.5 + 3;
 
     // Itens
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11);
-    doc.text('Itens', 15, y);
-    y += 5;
-    doc.setFillColor(240, 244, 248);
-    doc.rect(15, y - 3.5, 180, 6, 'F');
-    doc.setFontSize(9);
-    doc.text('Descrição', 17, y);
-    doc.text('Qtd', 150, y, { align: 'right' });
-    doc.text('Valor', 190, y, { align: 'right' });
-    y += 4;
-    doc.setFont('helvetica', 'normal');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('Itens', 15, y); y += 5;
+    doc.setFillColor(240, 244, 248); doc.rect(15, y - 3.5, 180, 6, 'F');
+    doc.setFontSize(9); doc.text('Descrição', 17, y);
+    if (!ocultarValores) { doc.text('Qtd', 150, y, { align: 'right' }); doc.text('Valor', 190, y, { align: 'right' }); }
+    y += 4; doc.setFont('helvetica', 'normal');
 
-    if (osItens.length === 0) {
-      doc.text('Nenhum item', 17, y);
-      y += 5;
-    } else {
+    if (osItens.length === 0) { doc.text('Nenhum item', 17, y); y += 5; } 
+    else {
       osItens.forEach(it => {
         const desc = it.descricao || it.nome || '';
-        const qtd  = it.quantidade || 1;
-        const val  = (it.valor || 0) * qtd;
-        const lines = doc.splitTextToSize(desc, 125);
+        const qtd = it.quantidade || 1;
+        const val = (it.valor || 0) * qtd;
+        const lines = doc.splitTextToSize(desc, ocultarValores ? 160 : 125);
         doc.text(lines, 17, y);
-        doc.text(String(qtd), 150, y, { align: 'right' });
-        doc.text('R$ ' + val.toFixed(2).replace('.', ','), 190, y, { align: 'right' });
+        if (!ocultarValores) {
+          doc.text(String(qtd), 150, y, { align: 'right' });
+          doc.text('R$ ' + val.toFixed(2).replace('.', ','), 190, y, { align: 'right' });
+        }
         y += Math.max(lines.length * 4.5, 4.5);
       });
     }
 
-    y += 3;
-    doc.setDrawColor(200, 200, 200);
-    doc.line(15, y, 195, y);
-    y += 5;
-    doc.setFontSize(9);
-    doc.text('Subtotal:', 140, y);
-    doc.text('R$ ' + subtotal.toFixed(2).replace('.', ','), 190, y, { align: 'right' });
-    y += 5;
-    doc.text('Desconto:', 140, y);
-    doc.text('- R$ ' + desconto.toFixed(2).replace('.', ','), 190, y, { align: 'right' });
-    y += 5;
-    doc.text('Acréscimo:', 140, y);
-    doc.text('+ R$ ' + acrescimo.toFixed(2).replace('.', ','), 190, y, { align: 'right' });
-    y += 6;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.setTextColor(0, 119, 182);
-    doc.text('TOTAL:', 140, y);
-    doc.text('R$ ' + total.toFixed(2).replace('.', ','), 190, y, { align: 'right' });
-    doc.setTextColor(0, 0, 0);
-    y += 5;
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    doc.text('Pagamento: ' + (pago ? 'PAGO' : 'PENDENTE') + (formaPagamento ? ' — ' + formaPagamento : ''), 15, y);
-
-    // Assinatura
-    if (signaturePad && !signaturePad.isEmpty()) {
-      const sigData = signaturePad.toDataURL('image/png');
-      const sigY = Math.min(y + 14, pageH - 65);
-      doc.setFontSize(9);
-      doc.text('Assinatura do Cliente:', 15, sigY);
-      try { doc.addImage(sigData, 'PNG', 15, sigY + 2, 70, 25); } catch (e) { console.warn(e); }
-      doc.setDrawColor(150, 150, 150);
-      doc.line(15, sigY + 28, 85, sigY + 28);
+    y += 3; doc.setDrawColor(200, 200, 200); doc.line(15, y, 195, y); y += 5;
+    
+    if (!ocultarValores) {
+      doc.setFontSize(9); doc.text('Subtotal:', 140, y); doc.text('R$ ' + subtotal.toFixed(2).replace('.', ','), 190, y, { align: 'right' }); y += 5;
+      doc.text('Desconto:', 140, y); doc.text('- R$ ' + desconto.toFixed(2).replace('.', ','), 190, y, { align: 'right' }); y += 5;
+      doc.text('Acréscimo:', 140, y); doc.text('+ R$ ' + acrescimo.toFixed(2).replace('.', ','), 190, y, { align: 'right' }); y += 6;
     }
 
-    // Rodapé fixo
-    const footerY = pageH - 22;
-    doc.setDrawColor(0, 180, 216);
-    doc.setLineWidth(0.5);
-    doc.line(15, footerY - 2, 195, footerY - 2);
-    doc.setFontSize(7.5);
-    doc.setTextColor(80, 80, 80);
-    doc.setFont('helvetica', 'italic');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(0, 119, 182);
+    doc.text('TOTAL:', 140, y); doc.text('R$ ' + total.toFixed(2).replace('.', ','), 190, y, { align: 'right' });
+    doc.setTextColor(0, 0, 0); y += 5; doc.setFontSize(9); doc.setFont('helvetica', 'normal');
+    doc.text('Pagamento: ' + (pago ? 'PAGO' : 'PENDENTE') + (formaPagamento ? ' — ' + formaPagamento : ''), 15, y);
+
+    // QR Code de Validação
+    if (osId !== 'NOVO') {
+      const qrContainer = document.createElement('div');
+      new QRCode(qrContainer, {
+        text: JSON.stringify({ os: osId, cliente: clienteId, hash: hashValidacao }),
+        width: 100, height: 100, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H
+      });
+      const qrImg = qrContainer.querySelector('img').src;
+      doc.addImage(qrImg, 'PNG', 160, y - 5, 30, 30);
+      doc.setFontSize(7); doc.text('Validar Garantia', 175, y + 28, { align: 'center' });
+    }
+
+    // Rodapé
+    const footerY = pageH - 22; doc.setDrawColor(0, 180, 216); doc.setLineWidth(0.5); doc.line(15, footerY - 2, 195, footerY - 2);
+    doc.setFontSize(7.5); doc.setTextColor(80, 80, 80); doc.setFont('helvetica', 'italic');
     const garantiaTxt = 'Oferecemos 3 meses por serviços sem cobrir danos a tela e aparelhos abertos por terceiros.';
     doc.text(doc.splitTextToSize(garantiaTxt, 180), 15, footerY + 2);
     doc.setFontSize(7);
     doc.text('"O meu Deus suprirá todas as vossas necessidades segundo as suas riquezas em glória, em Cristo Jesus." — Filipenses 4:19', pageW / 2, pageH - 6, { align: 'center' });
 
-    doc.save(`SamTech_OS_${Date.now()}.pdf`);
+    doc.save(`SamTech_OS_${osId}_${Date.now()}.pdf`);
     toast('PDF gerado com sucesso', 'success');
-  } catch (err) {
-    console.error(err);
-    toast('Erro ao gerar PDF', 'error');
-  }
+  } catch (err) { console.error(err); toast('Erro ao gerar PDF', 'error'); }
 });
 
 // =========================================================
-// 12. RELATÓRIOS
+// 12. VALIDAR GARANTIA (QR CODE)
+// =========================================================
+let html5QrCode = null;
+
+function renderValidar() {
+  $('#resultado-validacao').hidden = true;
+  if (html5QrCode) { html5QrCode.clear(); html5QrCode = null; }
+  $('#reader').innerHTML = '';
+}
+
+$('#btn-iniciar-leitura').addEventListener('click', async () => {
+  try {
+    if (html5QrCode) return;
+    html5QrCode = new Html5Qrcode("reader");
+    const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+    
+    await html5QrCode.start({ facingMode: "environment" }, config, async (decodedText) => {
+      // Sucesso na leitura
+      await html5QrCode.stop();
+      html5QrCode = null;
+      
+      try {
+        const data = JSON.parse(decodedText);
+        const os = await db.ordens.get(data.os);
+        
+        if (!os) {
+          exibirResultadoValidacao(false, 'Ordem de Serviço não encontrada no sistema.');
+          return;
+        }
+        
+        const hashEsperado = gerarHash(os.id, os.clienteId);
+        if (hashEsperado === data.hash && os.clienteId === data.cliente) {
+          // Validação OK
+          const garantiaMeses = os.garantia || 3;
+          const dataEntrada = new Date(os.dataEntrada);
+          const dataVencimento = new Date(dataEntrada);
+          dataVencimento.setMonth(dataVencimento.getMonth() + garantiaMeses);
+          
+          const hoje = new Date();
+          const emGarantia = hoje <= dataVencimento;
+          
+          let msg = `OS #${os.id} válida!<br><br>`;
+          msg += `<strong>Cliente:</strong> ${os.defeito}<br>`; // Mostrando defeito em vez do nome por privacidade
+          msg += `<strong>Data Entrada:</strong> ${formatDate(os.dataEntrada)}<br>`;
+          msg += `<strong>Garantia:</strong> ${garantiaMeses} meses<br>`;
+          msg += `<strong>Vencimento:</strong> ${dataVencimento.toLocaleDateString('pt-BR')}<br><br>`;
+          
+          if (emGarantia) {
+            msg += `<span style="color:var(--success);font-weight:700">✅ APARELHO EM GARANTIA</span>`;
+            exibirResultadoValidacao(true, msg);
+          } else {
+            msg += `<span style="color:var(--danger);font-weight:700">❌ GARANTIA EXPIRADA</span>`;
+            exibirResultadoValidacao(true, msg);
+          }
+        } else {
+          exibirResultadoValidacao(false, 'Assinatura digital inválida. QR Code falsificado.');
+        }
+      } catch (err) {
+        exibirResultadoValidacao(false, 'QR Code inválido ou corrompido.');
+      }
+    }, (errorMessage) => {
+      // Ignora erros de leitura contínua
+    });
+  } catch (err) {
+    console.error(err);
+    toast('Erro ao acessar a câmera', 'error');
+  }
+});
+
+function exibirResultadoValidacao(sucesso, mensagemHtml) {
+  const div = $('#resultado-validacao');
+  const content = $('#validacao-conteudo');
+  div.hidden = false;
+  content.innerHTML = `<p style="color: ${sucesso ? 'var(--success)' : 'var(--danger)'}; font-size: 1.1rem;">${mensagemHtml}</p>`;
+}
+
+// =========================================================
+// 13. RELATÓRIOS
 // =========================================================
 async function renderRelatorios() {
-  const [pecas, ordens] = await Promise.all([
-    db.pecas.toArray(),
-    db.ordens.toArray()
-  ]);
+  const [pecas, ordens] = await Promise.all([db.pecas.toArray(), db.ordens.toArray()]);
 
   // Estoque baixo
-  const baixas = pecas.filter(p => (p.quantidade || 0) <= 2)
-    .sort((a, b) => (a.quantidade || 0) - (b.quantidade || 0));
+  const baixas = pecas.filter(p => (p.quantidade || 0) <= 2).sort((a, b) => (a.quantidade || 0) - (b.quantidade || 0));
   const lista = $('#lista-compras');
   if (baixas.length === 0) {
     lista.innerHTML = '<li class="list-empty">Nenhuma peça precisa de reposição.</li>';
   } else {
-    lista.innerHTML = baixas.map(p => `
-      <li>
-        <strong style="flex:1">${escapeHtml(p.nome)}</strong>
-        <span style="color:var(--warning);font-weight:700">${p.quantidade || 0} un.</span>
-      </li>
-    `).join('');
+    lista.innerHTML = baixas.map(p => `<li><strong style="flex:1">${escapeHtml(p.nome)}</strong><span style="color:var(--warning);font-weight:700">${p.quantidade || 0} un.</span></li>`).join('');
   }
 
-  // Faturamento
+  // Financeiro
   const finalizadas = ordens.filter(o => o.status === 'Entregue' || o.status === 'Finalizado');
   const pagas = ordens.filter(o => o.pago && o.status !== 'Cancelado');
-  const aReceber = ordens.filter(o =>
-    !o.pago && o.status !== 'Cancelado' && o.status !== 'Orçamento'
-  );
+  const aReceber = ordens.filter(o => !o.pago && o.status !== 'Cancelado' && o.status !== 'Orçamento');
   const faturamento = pagas.reduce((s, o) => s + (o.total || 0), 0);
   const totalAReceber = aReceber.reduce((s, o) => s + (o.total || 0), 0);
 
@@ -1116,43 +1042,72 @@ async function renderRelatorios() {
   $('#rep-a-receber').textContent = money(totalAReceber);
 }
 
+// Relatório PDF
+$('#btn-gerar-pdf-relatorio').addEventListener('click', async () => {
+  try {
+    if (!window.jspdf || !window.jspdf.jsPDF) { toast('Biblioteca PDF não carregada', 'error'); return; }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const pageW = 210;
+    let y = 20;
+
+    const [pecas, ordens] = await Promise.all([db.pecas.toArray(), db.ordens.toArray()]);
+    
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('Relatório de Desempenho', pageW / 2, y, { align: 'center' }); y += 10;
+    doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.text(`Gerado em: ${new Date().toLocaleString('pt-BR')}`, pageW / 2, y, { align: 'center' }); y += 15;
+
+    // Financeiro
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Resumo Financeiro', 15, y); y += 8;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+    
+    const pagas = ordens.filter(o => o.pago && o.status !== 'Cancelado');
+    const aReceber = ordens.filter(o => !o.pago && o.status !== 'Cancelado' && o.status !== 'Orçamento');
+    const faturamento = pagas.reduce((s, o) => s + (o.total || 0), 0);
+    const totalAReceber = aReceber.reduce((s, o) => s + (o.total || 0), 0);
+
+    doc.text(`Total Recebido: R$ ${faturamento.toFixed(2).replace('.', ',')}`, 15, y); y += 6;
+    doc.text(`Total a Receber: R$ ${totalAReceber.toFixed(2).replace('.', ',')}`, 15, y); y += 15;
+
+    // Compras
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Peças com Estoque Baixo', 15, y); y += 8;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+    
+    const baixas = pecas.filter(p => (p.quantidade || 0) <= 2);
+    if (baixas.length === 0) {
+      doc.text('Nenhuma peça com estoque baixo.', 15, y); y += 6;
+    } else {
+      baixas.forEach(p => {
+        doc.text(`${p.nome} - ${p.quantidade || 0} un.`, 15, y);
+        y += 6;
+      });
+    }
+
+    doc.save(`SamTech_Relatorio_${Date.now()}.pdf`);
+    toast('Relatório PDF gerado', 'success');
+  } catch (err) { console.error(err); toast('Erro ao gerar relatório', 'error'); }
+});
+
 // =========================================================
-// 13. BACKUP — EXPORTAR / IMPORTAR
+// 14. BACKUP
 // =========================================================
 $('#btn-exportar-backup').addEventListener('click', async () => {
   try {
     showLoading(true);
     const data = {
-      versao: 1,
-      app: 'SamTech',
-      exportadoEm: new Date().toISOString(),
-      clientes: await db.clientes.toArray(),
-      marcas:   await db.marcas.toArray(),
-      modelos:  await db.modelos.toArray(),
-      pecas:    await db.pecas.toArray(),
-      ordens:   await db.ordens.toArray()
+      versao: 1, app: 'SamTech', exportadoEm: new Date().toISOString(),
+      clientes: await db.clientes.toArray(), marcas: await db.marcas.toArray(),
+      modelos: await db.modelos.toArray(), pecas: await db.pecas.toArray(), ordens: await db.ordens.toArray()
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url;
-    a.download = `SamTech_Backup_${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    a.href = url; a.download = `SamTech_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
     toast('Backup exportado', 'success');
-  } catch (err) {
-    console.error(err);
-    toast('Erro ao exportar', 'error');
-  } finally {
-    showLoading(false);
-  }
+  } catch (err) { console.error(err); toast('Erro ao exportar', 'error'); } finally { showLoading(false); }
 });
 
-$('#btn-importar-backup').addEventListener('click', () => {
-  $('#input-importar-backup').click();
-});
+$('#btn-importar-backup').addEventListener('click', () => $('#input-importar-backup').click());
 
 $('#input-importar-backup').addEventListener('change', async (e) => {
   const file = e.target.files[0];
@@ -1166,13 +1121,7 @@ $('#input-importar-backup').addEventListener('change', async (e) => {
       showLoading(true);
       try {
         await db.transaction('rw', db.clientes, db.marcas, db.modelos, db.pecas, db.ordens, async () => {
-          await Promise.all([
-            db.clientes.clear(),
-            db.marcas.clear(),
-            db.modelos.clear(),
-            db.pecas.clear(),
-            db.ordens.clear()
-          ]);
+          await Promise.all([db.clientes.clear(), db.marcas.clear(), db.modelos.clear(), db.pecas.clear(), db.ordens.clear()]);
           if (Array.isArray(data.clientes)) await db.clientes.bulkAdd(data.clientes);
           if (Array.isArray(data.marcas))   await db.marcas.bulkAdd(data.marcas);
           if (Array.isArray(data.modelos))  await db.modelos.bulkAdd(data.modelos);
@@ -1180,25 +1129,14 @@ $('#input-importar-backup').addEventListener('change', async (e) => {
           if (Array.isArray(data.ordens))   await db.ordens.bulkAdd(data.ordens);
         });
         toast('Backup importado com sucesso', 'success');
-        renderHome();
-        navegar('home');
-      } catch (err) {
-        console.error(err);
-        toast('Erro ao importar backup', 'error');
-      } finally {
-        showLoading(false);
-      }
+        renderHome(); navegar('home');
+      } catch (err) { console.error(err); toast('Erro ao importar backup', 'error'); } finally { showLoading(false); }
     });
-  } catch (err) {
-    console.error(err);
-    toast('Arquivo inválido', 'error');
-  } finally {
-    e.target.value = '';
-  }
+  } catch (err) { console.error(err); toast('Arquivo inválido', 'error'); } finally { e.target.value = ''; }
 });
 
 // =========================================================
-// 14. INICIALIZAÇÃO
+// 15. INICIALIZAÇÃO
 // =========================================================
 document.addEventListener('DOMContentLoaded', async () => {
   try {
@@ -1209,7 +1147,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     toast('Erro ao abrir o banco de dados', 'error');
   }
 
-  // Registrar Service Worker (caminho relativo — compatível com GitHub Pages em subpasta)
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js')
       .then(reg => console.log('[SamTech] SW registrado', reg.scope))
