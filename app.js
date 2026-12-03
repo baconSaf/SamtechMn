@@ -594,6 +594,7 @@ async function renderOSList() {
         </div>
       </div>
       <div style="display:flex;gap:6px">
+        <button class="btn btn-secondary btn-small" data-reemitir="${o.id}" title="Reemitir PDF">📄</button>
         <button class="btn btn-secondary btn-small" data-edit="${o.id}">✏️</button>
         <button class="btn btn-danger btn-small" data-del="${o.id}">🗑️</button>
       </div>
@@ -601,6 +602,7 @@ async function renderOSList() {
   `).join('');
 
   lista.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => abrirModalOS(Number(b.dataset.edit))));
+  lista.querySelectorAll('[data-reemitir]').forEach(b => b.addEventListener('click', () => reemitirOS(Number(b.dataset.reemitir))));
   lista.querySelectorAll('[data-del]').forEach(b => {
     b.addEventListener('click', () => {
       const id = Number(b.dataset.del);
@@ -612,6 +614,23 @@ async function renderOSList() {
       });
     });
   });
+}
+
+// FUNÇÃO PARA REEMITIR OS (Gerar PDF sem abrir o modal)
+async function reemitirOS(id) {
+  const os = await db.ordens.get(id);
+  if (!os) { toast('OS não encontrada', 'error'); return; }
+  
+  showLoading(true);
+  try {
+    // Passa os dados direto para a função de gerar PDF
+    await gerarPDFOS(os);
+  } catch (err) {
+    console.error(err);
+    toast('Erro ao reemitir PDF', 'error');
+  } finally {
+    showLoading(false);
+  }
 }
 
 const btnNovaOs = $('#btn-nova-os');
@@ -651,6 +670,8 @@ async function abrirModalOS(id) {
   const clienteBuscaEl = $('#os-cliente-busca'); if (clienteBuscaEl) clienteBuscaEl.value = '';
   const clienteEl = $('#os-cliente'); if (clienteEl) clienteEl.value = '';
   const sugestoesEl = $('#os-cliente-sugestoes'); if (sugestoesEl) sugestoesEl.hidden = true;
+  
+  const obsEl = $('#os-observacoes'); if (obsEl) obsEl.value = '';
 
   if (id) {
     const o = await db.ordens.get(id);
@@ -673,6 +694,8 @@ async function abrirModalOS(id) {
       }
 
       const defeitoEl = $('#os-defeito'); if (defeitoEl) defeitoEl.value = o.defeito || '';
+      if (obsEl) obsEl.value = o.observacoes || '';
+      
       if (dataEntradaEl) dataEntradaEl.value = o.dataEntrada || todayISO();
       if (garantiaEl) garantiaEl.value = o.garantia != null ? o.garantia : 3;
       if (statusEl) statusEl.value = o.status || 'Orçamento';
@@ -693,7 +716,6 @@ async function abrirModalOS(id) {
   openModal('modal-os');
 }
 
-// Busca de Clientes
 const sugestoesCliente = $('#os-cliente-sugestoes');
 const inputBuscaCliente = $('#os-cliente-busca');
 
@@ -731,7 +753,6 @@ if (inputBuscaCliente && sugestoesCliente) {
   });
 }
 
-// Atualiza Modelos do Aparelho
 const selMarcaAparelho = $('#os-marca');
 if (selMarcaAparelho) {
   selMarcaAparelho.addEventListener('change', async () => {
@@ -748,7 +769,6 @@ async function atualizarModelosSelect(marcaId) {
   sel.innerHTML = '<option value="">— Selecione —</option>' + modelos.map(m => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
 }
 
-// Filtros para Adicionar Peças
 const filtroMarcaEl = $('#os-filtro-marca');
 if (filtroMarcaEl) {
   filtroMarcaEl.addEventListener('change', async () => {
@@ -792,7 +812,6 @@ async function atualizarPecasSelect() {
   sel.innerHTML = '<option value="">— Selecione uma peça —</option>' + pecas.map(p => `<option value="${p.id}">${escapeHtml(p.nome)} (Est: ${p.quantidade || 0}) — ${money(p.precoVenda)}</option>`).join('');
 }
 
-// Adicionar Mão de Obra
 const btnAddMaoObra = $('#btn-add-mao-obra');
 if (btnAddMaoObra) {
   btnAddMaoObra.addEventListener('click', () => {
@@ -806,7 +825,6 @@ if (btnAddMaoObra) {
   });
 }
 
-// Adicionar Peça
 const btnAddPeca = $('#btn-add-peca');
 if (btnAddPeca) {
   btnAddPeca.addEventListener('click', async () => {
@@ -871,7 +889,6 @@ if (descInput) descInput.addEventListener('input', atualizarTotalOS);
 const acresInput = $('#os-acrescimo');
 if (acresInput) acresInput.addEventListener('input', atualizarTotalOS);
 
-// Salvar OS
 const formOs = $('#form-os');
 if (formOs) {
   formOs.addEventListener('submit', async (e) => {
@@ -880,6 +897,7 @@ if (formOs) {
     const marcaId = $('#os-marca') ? Number($('#os-marca').value) : 0;
     const modeloId = $('#os-modelo') ? Number($('#os-modelo').value) : 0;
     const defeito = $('#os-defeito') ? $('#os-defeito').value.trim() : '';
+    const observacoes = $('#os-observacoes') ? $('#os-observacoes').value.trim() : '';
     const dataEntrada = $('#os-data-entrada') ? $('#os-data-entrada').value : '';
     
     if (!clienteId || !marcaId || !modeloId || !defeito || !dataEntrada) {
@@ -898,7 +916,7 @@ if (formOs) {
     const formaPagamento = $('#os-forma-pagamento') ? $('#os-forma-pagamento').value : '';
 
     const osData = {
-      clienteId, marcaId, modeloId, defeito, dataEntrada, garantia, status,
+      clienteId, marcaId, modeloId, defeito, observacoes, dataEntrada, garantia, status,
       desconto, acrescimo, subtotal, total, pago, ocultarValores, formaPagamento,
       itens: osItens.map(it => ({ ...it })),
       atualizadoEm: new Date().toISOString()
@@ -951,21 +969,20 @@ if (formOs) {
 }
 
 // =========================================================
-// 11. GERAR PDF
+// 11. GERAR PDF E REEMITIR
 // =========================================================
-const btnGerarPdf = $('#btn-gerar-pdf');
-if (btnGerarPdf) {
-  btnGerarPdf.addEventListener('click', async () => {
+function gerarPDFOS(osData) {
+  return new Promise(async (resolve, reject) => {
     try {
-      if (!window.jspdf || !window.jspdf.jsPDF) { toast('Biblioteca PDF não carregada', 'error'); return; }
+      if (!window.jspdf || !window.jspdf.jsPDF) { toast('Biblioteca PDF não carregada', 'error'); return reject('Lib não carregada'); }
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ unit: 'mm', format: 'a4' });
       const pageW = 210, pageH = 297;
       let y = 15;
 
-      const clienteId = $('#os-cliente') ? Number($('#os-cliente').value) : 0;
-      const marcaId = $('#os-marca') ? Number($('#os-marca').value) : 0;
-      const modeloId = $('#os-modelo') ? Number($('#os-modelo').value) : 0;
+      const clienteId = osData.clienteId;
+      const marcaId = osData.marcaId;
+      const modeloId = osData.modeloId;
       
       const [cliente, marca, modelo] = await Promise.all([
         clienteId ? db.clientes.get(clienteId) : null,
@@ -973,19 +990,21 @@ if (btnGerarPdf) {
         modeloId ? db.modelos.get(modeloId) : null
       ]);
 
-      const defeito = $('#os-defeito') ? $('#os-defeito').value.trim() : '';
-      const dataEntrada = $('#os-data-entrada') ? $('#os-data-entrada').value : '';
-      const garantia = $('#os-garantia') ? (Number($('#os-garantia').value) || 0) : 0;
-      const status = $('#os-status') ? $('#os-status').value : '';
-      const desconto = $('#os-desconto') ? (Number($('#os-desconto').value) || 0) : 0;
-      const acrescimo = $('#os-acrescimo') ? (Number($('#os-acrescimo').value) || 0) : 0;
-      const subtotal = calcularSubtotal();
-      const total = Math.max(0, subtotal - desconto + acrescimo);
-      const pago = $('#os-pago') ? $('#os-pago').checked : false;
-      const ocultarValores = $('#os-ocultar-valores') ? $('#os-ocultar-valores').checked : false;
-      const formaPagamento = $('#os-forma-pagamento') ? $('#os-forma-pagamento').value : '';
-      const osId = $('#os-id') && $('#os-id').value ? Number($('#os-id').value) : 'NOVO';
-      const hashValidacao = osId !== 'NOVO' ? gerarHash(osId, clienteId) : 'PENDENTE';
+      const defeito = osData.defeito || '';
+      const observacoes = osData.observacoes || '';
+      const dataEntrada = osData.dataEntrada || '';
+      const garantia = osData.garantia || 0;
+      const status = osData.status || '';
+      const desconto = osData.desconto || 0;
+      const acrescimo = osData.acrescimo || 0;
+      const subtotal = osData.subtotal || 0;
+      const total = osData.total || 0;
+      const pago = osData.pago || false;
+      const ocultarValores = osData.ocultarValores || false;
+      const formaPagamento = osData.formaPagamento || '';
+      const osItens = osData.itens || [];
+      const osId = osData.id || 'NOVO';
+      const hashValidacao = osData.hashValidacao || 'PENDENTE';
 
       // Header
       doc.setFillColor(0, 119, 182); doc.rect(0, 0, pageW, 22, 'F');
@@ -1006,8 +1025,12 @@ if (btnGerarPdf) {
       
       const defeitoLines = doc.splitTextToSize('Defeito relatado: ' + (defeito || '—'), 180);
       doc.text(defeitoLines, 15, y); y += defeitoLines.length * 4.5 + 3;
+      
+      if (observacoes) {
+        const obsLines = doc.splitTextToSize('Observações: ' + observacoes, 180);
+        doc.text(obsLines, 15, y); y += obsLines.length * 4.5 + 3;
+      }
 
-      // Itens
       doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('Itens', 15, y); y += 5;
       doc.setFillColor(240, 244, 248); doc.rect(15, y - 3.5, 180, 6, 'F');
       doc.setFontSize(9); doc.text('Descrição', 17, y);
@@ -1043,7 +1066,6 @@ if (btnGerarPdf) {
       doc.setTextColor(0, 0, 0); y += 5; doc.setFontSize(9); doc.setFont('helvetica', 'normal');
       doc.text('Pagamento: ' + (pago ? 'PAGO' : 'PENDENTE') + (formaPagamento ? ' — ' + formaPagamento : ''), 15, y);
 
-      // QR Code de Validação
       if (osId !== 'NOVO' && window.QRCode) {
         const qrContainer = document.createElement('div');
         new QRCode(qrContainer, {
@@ -1057,7 +1079,6 @@ if (btnGerarPdf) {
         }
       }
 
-      // Rodapé
       const footerY = pageH - 22; doc.setDrawColor(0, 180, 216); doc.setLineWidth(0.5); doc.line(15, footerY - 2, 195, footerY - 2);
       doc.setFontSize(7.5); doc.setTextColor(80, 80, 80); doc.setFont('helvetica', 'italic');
       const garantiaTxt = 'Oferecemos 3 meses por serviços sem cobrir danos a tela e aparelhos abertos por terceiros.';
@@ -1067,6 +1088,44 @@ if (btnGerarPdf) {
 
       doc.save(`SamTech_OS_${osId}_${Date.now()}.pdf`);
       toast('PDF gerado com sucesso', 'success');
+      resolve();
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+const btnGerarPdf = $('#btn-gerar-pdf');
+if (btnGerarPdf) {
+  btnGerarPdf.addEventListener('click', async () => {
+    try {
+      const clienteId = $('#os-cliente') ? Number($('#os-cliente').value) : 0;
+      const marcaId = $('#os-marca') ? Number($('#os-marca').value) : 0;
+      const modeloId = $('#os-modelo') ? Number($('#os-modelo').value) : 0;
+      
+      const desconto = $('#os-desconto') ? (Number($('#os-desconto').value) || 0) : 0;
+      const acrescimo = $('#os-acrescimo') ? (Number($('#os-acrescimo').value) || 0) : 0;
+      const subtotal = calcularSubtotal();
+      const total = Math.max(0, subtotal - desconto + acrescimo);
+      const osId = $('#os-id') && $('#os-id').value ? Number($('#os-id').value) : 'NOVO';
+      
+      const osData = {
+        id: osId,
+        clienteId, marcaId, modeloId,
+        defeito: $('#os-defeito') ? $('#os-defeito').value.trim() : '',
+        observacoes: $('#os-observacoes') ? $('#os-observacoes').value.trim() : '',
+        dataEntrada: $('#os-data-entrada') ? $('#os-data-entrada').value : '',
+        garantia: $('#os-garantia') ? (Number($('#os-garantia').value) || 0) : 0,
+        status: $('#os-status') ? $('#os-status').value : '',
+        desconto, acrescimo, subtotal, total,
+        pago: $('#os-pago') ? $('#os-pago').checked : false,
+        ocultarValores: $('#os-ocultar-valores') ? $('#os-ocultar-valores').checked : false,
+        formaPagamento: $('#os-forma-pagamento') ? $('#os-forma-pagamento').value : '',
+        itens: osItens,
+        hashValidacao: osId !== 'NOVO' ? gerarHash(osId, clienteId) : 'PENDENTE'
+      };
+
+      await gerarPDFOS(osData);
     } catch (err) { console.error(err); toast('Erro ao gerar PDF', 'error'); }
   });
 }
