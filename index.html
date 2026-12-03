@@ -10,10 +10,14 @@
   <title>SamTech — Gestão</title>
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
-  <!-- Bibliotecas (serão cacheadas pelo Service Worker depois) -->
+  
+  <!-- Bibliotecas Base -->
   <script src="https://cdn.jsdelivr.net/npm/dexie@3.2.4/dist/dexie.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
+  
+  <!-- Bibliotecas QR Code -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
 <body>
 
@@ -31,10 +35,9 @@
   <!-- ============ CONTEÚDO PRINCIPAL ============ -->
   <main id="app-content">
 
-    <!-- ================= TELA: HOME ================= -->
+    <!-- TELA: HOME -->
     <section id="screen-home" class="screen active">
       <h2 class="screen-title">Início</h2>
-
       <div class="stat-grid">
         <div class="stat-card">
           <span class="stat-label">Clientes</span>
@@ -49,12 +52,10 @@
           <span class="stat-value" id="home-stat-os">0</span>
         </div>
       </div>
-
       <div class="alert-box" id="home-alerta-estoque" hidden>
         <strong>⚠️ Estoque baixo!</strong>
         <span id="home-alerta-estoque-txt"></span>
       </div>
-
       <h3 class="section-subtitle">Ações Rápidas</h3>
       <div class="quick-actions">
         <button class="btn btn-primary" data-action="nova-os">➕ Nova OS</button>
@@ -63,7 +64,7 @@
       </div>
     </section>
 
-    <!-- ================= TELA: CLIENTES ================= -->
+    <!-- TELA: CLIENTES -->
     <section id="screen-clientes" class="screen">
       <div class="screen-header">
         <h2 class="screen-title">Clientes</h2>
@@ -75,19 +76,16 @@
       </ul>
     </section>
 
-    <!-- ================= TELA: ESTOQUE ================= -->
+    <!-- TELA: ESTOQUE -->
     <section id="screen-estoque" class="screen">
       <div class="screen-header">
         <h2 class="screen-title">Estoque</h2>
       </div>
-
       <div class="tabs">
         <button class="tab active" data-tab="pecas">Peças</button>
         <button class="tab" data-tab="marcas">Marcas</button>
         <button class="tab" data-tab="modelos">Modelos</button>
       </div>
-
-      <!-- Aba Peças -->
       <div id="tab-pecas" class="tab-content active">
         <div class="tab-actions">
           <button class="btn btn-primary btn-small" id="btn-nova-peca">+ Nova Peça</button>
@@ -97,8 +95,6 @@
           <li class="list-empty">Nenhuma peça cadastrada.</li>
         </ul>
       </div>
-
-      <!-- Aba Marcas -->
       <div id="tab-marcas" class="tab-content">
         <div class="tab-actions">
           <button class="btn btn-primary btn-small" id="btn-nova-marca">+ Nova Marca</button>
@@ -107,8 +103,6 @@
           <li class="list-empty">Nenhuma marca cadastrada.</li>
         </ul>
       </div>
-
-      <!-- Aba Modelos -->
       <div id="tab-modelos" class="tab-content">
         <div class="tab-actions">
           <button class="btn btn-primary btn-small" id="btn-novo-modelo">+ Novo Modelo</button>
@@ -119,7 +113,7 @@
       </div>
     </section>
 
-    <!-- ================= TELA: ORDENS DE SERVIÇO ================= -->
+    <!-- TELA: ORDENS DE SERVIÇO -->
     <section id="screen-os" class="screen">
       <div class="screen-header">
         <h2 class="screen-title">Ordens de Serviço</h2>
@@ -130,37 +124,48 @@
       </ul>
     </section>
 
-    <!-- ================= TELA: RELATÓRIOS ================= -->
+    <!-- TELA: RELATÓRIOS -->
     <section id="screen-relatorios" class="screen">
       <h2 class="screen-title">Relatórios</h2>
-
-      <div class="report-card">
-        <h3>📦 Lista de Compras</h3>
-        <p class="muted">Peças com estoque baixo (2 unidades ou menos).</p>
-        <ul id="lista-compras" class="list compact">
-          <li class="list-empty">Nenhuma peça precisa de reposição.</li>
-        </ul>
+      <div class="tabs">
+        <button class="tab active" data-tab="rep-compras">Compras</button>
+        <button class="tab" data-tab="rep-financeiro">Financeiro</button>
       </div>
-
-      <div class="report-card">
-        <h3>📊 Faturamento / Desempenho</h3>
-        <div class="stat-grid">
-          <div class="stat-card">
-            <span class="stat-label">OS Finalizadas</span>
-            <span class="stat-value" id="rep-os-finalizadas">0</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">Faturamento (Pago)</span>
-            <span class="stat-value" id="rep-faturamento">R$ 0,00</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">A Receber</span>
-            <span class="stat-value" id="rep-a-receber">R$ 0,00</span>
-          </div>
+      
+      <!-- Aba Compras -->
+      <div id="tab-rep-compras" class="tab-content active">
+        <div class="report-card">
+          <h3>📦 Lista de Compras</h3>
+          <p class="muted">Peças com estoque baixo (2 unidades ou menos).</p>
+          <ul id="lista-compras" class="list compact">
+            <li class="list-empty">Nenhuma peça precisa de reposição.</li>
+          </ul>
         </div>
       </div>
 
-      <div class="report-card">
+      <!-- Aba Financeiro -->
+      <div id="tab-rep-financeiro" class="tab-content">
+        <div class="report-card">
+          <h3>📊 Faturamento / Desempenho</h3>
+          <div class="stat-grid">
+            <div class="stat-card">
+              <span class="stat-label">OS Finalizadas</span>
+              <span class="stat-value" id="rep-os-finalizadas">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Faturamento (Pago)</span>
+              <span class="stat-value" id="rep-faturamento">R$ 0,00</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">A Receber</span>
+              <span class="stat-value" id="rep-a-receber">R$ 0,00</span>
+            </div>
+          </div>
+          <button class="btn btn-primary mt-10" id="btn-gerar-pdf-relatorio">📄 Gerar Relatório PDF</button>
+        </div>
+      </div>
+
+      <div class="report-card mt-20">
         <h3>💾 Backup dos Dados</h3>
         <p class="muted">Exporte ou importe todos os dados do aplicativo.</p>
         <div class="backup-actions">
@@ -168,6 +173,21 @@
           <button class="btn btn-secondary" id="btn-importar-backup">⬆️ Importar Backup</button>
           <input type="file" id="input-importar-backup" accept=".json" hidden>
         </div>
+      </div>
+    </section>
+
+    <!-- TELA: VALIDAR GARANTIA (NOVA) -->
+    <section id="screen-validar" class="screen">
+      <h2 class="screen-title">Validar Garantia</h2>
+      <div class="report-card">
+        <h3>📷 Leitor de QR Code</h3>
+        <p class="muted">Aponte a câmera para o QR Code do PDF do cliente.</p>
+        <div id="reader" style="width: 100%; border-radius: 14px; overflow: hidden;"></div>
+        <button class="btn btn-secondary mt-10" id="btn-iniciar-leitura">Iniciar Leitura</button>
+      </div>
+      <div class="report-card mt-20" id="resultado-validacao" hidden>
+        <h3>Resultado da Validação</h3>
+        <div id="validacao-conteudo"></div>
       </div>
     </section>
 
@@ -191,17 +211,15 @@
       <span class="nav-icon">🧾</span>
       <span class="nav-label">OS</span>
     </button>
-    <button class="nav-item" data-screen="relatorios">
-      <span class="nav-icon">📊</span>
-      <span class="nav-label">Relatórios</span>
+    <button class="nav-item" data-screen="validar">
+      <span class="nav-icon">🔍</span>
+      <span class="nav-label">Validar</span>
     </button>
   </nav>
 
-  <!-- ================================================== -->
   <!-- ==================== MODAIS ====================== -->
-  <!-- ================================================== -->
 
-  <!-- ============ MODAL: CLIENTE ============ -->
+  <!-- MODAL: CLIENTE -->
   <div class="modal" id="modal-cliente" hidden>
     <div class="modal-box">
       <div class="modal-header">
@@ -230,7 +248,7 @@
     </div>
   </div>
 
-  <!-- ============ MODAL: MARCA ============ -->
+  <!-- MODAL: MARCA -->
   <div class="modal" id="modal-marca" hidden>
     <div class="modal-box small">
       <div class="modal-header">
@@ -251,7 +269,7 @@
     </div>
   </div>
 
-  <!-- ============ MODAL: MODELO ============ -->
+  <!-- MODAL: MODELO -->
   <div class="modal" id="modal-modelo" hidden>
     <div class="modal-box small">
       <div class="modal-header">
@@ -276,7 +294,7 @@
     </div>
   </div>
 
-  <!-- ============ MODAL: PEÇA ============ -->
+  <!-- MODAL: PEÇA -->
   <div class="modal" id="modal-peca" hidden>
     <div class="modal-box">
       <div class="modal-header">
@@ -330,7 +348,7 @@
     </div>
   </div>
 
-  <!-- ============ MODAL: ORDEM DE SERVIÇO ============ -->
+  <!-- MODAL: ORDEM DE SERVIÇO (REFEITO) -->
   <div class="modal modal-full" id="modal-os" hidden>
     <div class="modal-box full">
       <div class="modal-header">
@@ -339,25 +357,17 @@
       </div>
       <form id="form-os" class="modal-body">
         <input type="hidden" id="os-id">
+        <input type="hidden" id="os-editando-id" value="">
 
-        <!-- Cliente / Aparelho -->
-        <h4 class="form-section">Cliente & Aparelho</h4>
-        <div class="form-group">
-          <label for="os-cliente">Cliente *</label>
-          <select id="os-cliente" class="form-input" required></select>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="os-marca">Marca *</label>
-            <select id="os-marca" class="form-input" required></select>
-          </div>
-          <div class="form-group">
-            <label for="os-modelo">Modelo *</label>
-            <select id="os-modelo" class="form-input" required></select>
-          </div>
+        <!-- Cliente com busca -->
+        <h4 class="form-section">Cliente</h4>
+        <div class="form-group" style="position:relative">
+          <label for="os-cliente-busca">Buscar Cliente *</label>
+          <input type="text" id="os-cliente-busca" class="form-input" placeholder="Digite o nome ou WhatsApp..." autocomplete="off">
+          <input type="hidden" id="os-cliente" required>
+          <ul id="os-cliente-sugestoes" class="sugestoes-list" hidden></ul>
         </div>
 
-        <!-- Detalhes -->
         <h4 class="form-section">Detalhes do Serviço</h4>
         <div class="form-group">
           <label for="os-defeito">Defeito Relatado *</label>
@@ -385,9 +395,25 @@
           </select>
         </div>
 
-        <!-- Itens -->
-        <h4 class="form-section">Itens da OS</h4>
+        <!-- Filtro de Marca/Modelo -->
+        <h4 class="form-section">Aparelho</h4>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="os-marca-filtro">Marca</label>
+            <select id="os-marca-filtro" class="form-input">
+              <option value="">— Todas —</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="os-modelo-filtro">Modelo</label>
+            <select id="os-modelo-filtro" class="form-input">
+              <option value="">— Todos —</option>
+            </select>
+          </div>
+        </div>
 
+        <!-- Itens (Peças + Mão de Obra) -->
+        <h4 class="form-section">Itens da OS</h4>
         <div class="os-add-row">
           <div class="form-group">
             <label for="os-mao-obra">Mão de Obra (R$)</label>
@@ -425,6 +451,12 @@
           <strong id="os-total">R$ 0,00</strong>
         </div>
 
+        <!-- Opção de ocultar valores -->
+        <div class="form-group form-check" style="margin-top: 15px;">
+          <input type="checkbox" id="os-ocultar-valores">
+          <label for="os-ocultar-valores">Ocultar valores das peças no PDF (mostrar apenas total)</label>
+        </div>
+
         <!-- Pagamento -->
         <h4 class="form-section">Pagamento</h4>
         <div class="form-group form-check">
@@ -444,14 +476,7 @@
           </select>
         </div>
 
-        <!-- Assinatura -->
-        <h4 class="form-section">Assinatura do Cliente</h4>
-        <div class="signature-wrap">
-          <canvas id="signature-canvas"></canvas>
-          <button type="button" class="btn btn-secondary btn-small" id="btn-limpar-assinatura">Limpar Assinatura</button>
-        </div>
-
-        <!-- Ações -->
+        <!-- Ações (Removida a assinatura) -->
         <div class="modal-actions sticky">
           <button type="button" class="btn btn-secondary" data-close="modal-os">Cancelar</button>
           <button type="button" class="btn btn-secondary" id="btn-gerar-pdf">📄 Gerar PDF</button>
@@ -461,7 +486,7 @@
     </div>
   </div>
 
-  <!-- ============ MODAL: CONFIRMAÇÃO ============ -->
+  <!-- MODAL: CONFIRMAÇÃO -->
   <div class="modal" id="modal-confirm" hidden>
     <div class="modal-box small">
       <div class="modal-header">
@@ -478,10 +503,9 @@
     </div>
   </div>
 
-  <!-- ============ TOAST ============ -->
+  <!-- TOAST -->
   <div id="toast" class="toast" hidden></div>
-
-  <!-- ============ LOADING OVERLAY ============ -->
+  <!-- LOADING -->
   <div id="loading" class="loading" hidden>
     <div class="spinner"></div>
   </div>
