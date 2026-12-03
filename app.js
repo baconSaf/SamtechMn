@@ -887,7 +887,6 @@ if (descInput) descInput.addEventListener('input', atualizarTotalOS);
 const acresInput = $('#os-acrescimo');
 if (acresInput) acresInput.addEventListener('input', atualizarTotalOS);
 
-// Salvar OS
 const formOs = $('#form-os');
 if (formOs) {
   formOs.addEventListener('submit', async (e) => {
@@ -1005,7 +1004,6 @@ function gerarPDFOS(osData) {
       const osId = osData.id || 'NOVO';
       const hashValidacao = osData.hashValidacao || 'PENDENTE';
 
-      // Header
       doc.setFillColor(0, 119, 182); doc.rect(0, 0, pageW, 22, 'F');
       doc.setFillColor(0, 180, 216); doc.circle(18, 11, 6, 'F');
       doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('S', 18, 13, { align: 'center' });
@@ -1016,7 +1014,6 @@ function gerarPDFOS(osData) {
       y += 6; doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.text(`Data: ${formatDate(dataEntrada)}  |  Status: ${status}  |  Garantia: ${garantia} meses`, pageW / 2, y, { align: 'center' });
       y += 8; doc.setDrawColor(0, 119, 182); doc.setLineWidth(0.5); doc.line(15, y, 195, y); y += 5;
 
-      // Cliente e Aparelho
       doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('Cliente', 15, y); y += 5;
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text('Nome: ' + (cliente?.nome || '—'), 15, y); y += 5;
       doc.text('Contato: ' + (cliente?.contato || '—'), 15, y); y += 5;
