@@ -1,5 +1,5 @@
 /* =========================================================
-   SAMTECH — app.js (ATUALIZADO)
+   SAMTECH — app.js (CORRIGIDO E INTEGRADO)
    ========================================================= */
 
 // =========================================================
@@ -45,6 +45,7 @@ function escapeHtml(s) {
 let toastTimer;
 function toast(msg, type = '') {
   const t = $('#toast');
+  if (!t) return;
   t.textContent = msg;
   t.className = 'toast show ' + type;
   t.hidden = false;
@@ -56,11 +57,12 @@ function toast(msg, type = '') {
 }
 
 function showLoading(show) {
-  $('#loading').hidden = !show;
+  const el = $('#loading');
+  if (el) el.hidden = !show;
 }
 
-function openModal(id)  { $('#' + id).hidden = false; }
-function closeModal(id) { $('#' + id).hidden = true; }
+function openModal(id)  { const el = $('#' + id); if (el) el.hidden = false; }
+function closeModal(id) { const el = $('#' + id); if (el) el.hidden = true; }
 
 // =========================================================
 // 3. CRIPTOGRAFIA SIMPLES PARA QR CODE
@@ -82,19 +84,23 @@ function gerarHash(idOS, idCliente) {
 // =========================================================
 let confirmCallback = null;
 function confirmar(msg, callback) {
-  $('#modal-confirm-msg').textContent = msg;
+  const msgEl = $('#modal-confirm-msg');
+  if (msgEl) msgEl.textContent = msg;
   confirmCallback = callback;
   openModal('modal-confirm');
 }
 
-$('#btn-confirm-ok').addEventListener('click', () => {
-  closeModal('modal-confirm');
-  if (confirmCallback) {
-    const cb = confirmCallback;
-    confirmCallback = null;
-    cb();
-  }
-});
+const btnConfirmOk = $('#btn-confirm-ok');
+if (btnConfirmOk) {
+  btnConfirmOk.addEventListener('click', () => {
+    closeModal('modal-confirm');
+    if (confirmCallback) {
+      const cb = confirmCallback;
+      confirmCallback = null;
+      cb();
+    }
+  });
+}
 
 $$('[data-close]').forEach(btn => {
   btn.addEventListener('click', () => closeModal(btn.dataset.close));
@@ -134,17 +140,25 @@ async function renderHome() {
     ]);
     const osAbertas = ordens.filter(o => o.status !== 'Entregue' && o.status !== 'Cancelado').length;
     const totalPecas = pecas.reduce((s, p) => s + (p.quantidade || 0), 0);
-    $('#home-stat-clientes').textContent = totalClientes;
-    $('#home-stat-pecas').textContent = totalPecas;
-    $('#home-stat-os').textContent = osAbertas;
+    
+    const elClientes = $('#home-stat-clientes');
+    const elPecas = $('#home-stat-pecas');
+    const elOs = $('#home-stat-os');
+    
+    if (elClientes) elClientes.textContent = totalClientes;
+    if (elPecas) elPecas.textContent = totalPecas;
+    if (elOs) elOs.textContent = osAbertas;
 
     const baixas = pecas.filter(p => (p.quantidade || 0) <= 2);
     const alerta = $('#home-alerta-estoque');
-    if (baixas.length > 0) {
-      alerta.hidden = false;
-      $('#home-alerta-estoque-txt').textContent = baixas.length + ' peça(s) com estoque baixo. Confira em Relatórios.';
-    } else {
-      alerta.hidden = true;
+    if (alerta) {
+      if (baixas.length > 0) {
+        alerta.hidden = false;
+        const txt = $('#home-alerta-estoque-txt');
+        if (txt) txt.textContent = baixas.length + ' peça(s) com estoque baixo. Confira em Relatórios.';
+      } else {
+        alerta.hidden = true;
+      }
     }
   } catch (err) { console.error('Erro ao carregar home', err); }
 }
@@ -163,11 +177,14 @@ $$('[data-action]').forEach(btn => {
 // =========================================================
 async function renderClientes() {
   const clientes = await db.clientes.orderBy('nome').toArray();
-  const busca = ($('#busca-clientes').value || '').toLowerCase().trim();
+  const buscaInput = $('#busca-clientes');
+  const busca = (buscaInput ? buscaInput.value : '').toLowerCase().trim();
   const filtrados = clientes.filter(c =>
     !busca || c.nome.toLowerCase().includes(busca) || (c.contato || '').includes(busca)
   );
   const lista = $('#lista-clientes');
+  if (!lista) return;
+  
   if (filtrados.length === 0) {
     lista.innerHTML = '<li class="list-empty">Nenhum cliente encontrado.</li>';
     return;
@@ -202,46 +219,56 @@ async function renderClientes() {
 }
 
 async function abrirModalCliente(id) {
-  $('#form-cliente').reset();
-  $('#cliente-id').value = '';
-  $('#modal-cliente-titulo').textContent = 'Novo Cliente';
+  const form = $('#form-cliente');
+  if (form) form.reset();
+  const idEl = $('#cliente-id');
+  if (idEl) idEl.value = '';
+  const titulo = $('#modal-cliente-titulo');
+  if (titulo) titulo.textContent = 'Novo Cliente';
+  
   if (id) {
     const c = await db.clientes.get(id);
     if (c) {
-      $('#cliente-id').value = c.id;
-      $('#cliente-nome').value = c.nome || '';
-      $('#cliente-contato').value = c.contato || '';
-      $('#cliente-endereco').value = c.endereco || '';
-      $('#modal-cliente-titulo').textContent = 'Editar Cliente';
+      if (idEl) idEl.value = c.id;
+      const nomeEl = $('#cliente-nome'); if (nomeEl) nomeEl.value = c.nome || '';
+      const contatoEl = $('#cliente-contato'); if (contatoEl) contatoEl.value = c.contato || '';
+      const endEl = $('#cliente-endereco'); if (endEl) endEl.value = c.endereco || '';
+      if (titulo) titulo.textContent = 'Editar Cliente';
     }
   }
   openModal('modal-cliente');
-  setTimeout(() => $('#cliente-nome').focus(), 100);
+  setTimeout(() => { const el = $('#cliente-nome'); if (el) el.focus(); }, 100);
 }
 
-$('#btn-novo-cliente').addEventListener('click', () => abrirModalCliente());
-$('#busca-clientes').addEventListener('input', renderClientes);
+const btnNovoCliente = $('#btn-novo-cliente');
+if (btnNovoCliente) btnNovoCliente.addEventListener('click', () => abrirModalCliente());
 
-$('#form-cliente').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const id = $('#cliente-id').value ? Number($('#cliente-id').value) : null;
-  const data = {
-    nome:     $('#cliente-nome').value.trim(),
-    contato:  $('#cliente-contato').value.trim(),
-    endereco: $('#cliente-endereco').value.trim()
-  };
-  if (!data.nome || !data.contato) return;
-  if (id) {
-    await db.clientes.update(id, data);
-    toast('Cliente atualizado', 'success');
-  } else {
-    await db.clientes.add(data);
-    toast('Cliente cadastrado', 'success');
-  }
-  closeModal('modal-cliente');
-  renderClientes();
-  renderHome();
-});
+const buscaClientesEl = $('#busca-clientes');
+if (buscaClientesEl) buscaClientesEl.addEventListener('input', renderClientes);
+
+const formCliente = $('#form-cliente');
+if (formCliente) {
+  formCliente.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = $('#cliente-id') && $('#cliente-id').value ? Number($('#cliente-id').value) : null;
+    const data = {
+      nome:     $('#cliente-nome') ? $('#cliente-nome').value.trim() : '',
+      contato:  $('#cliente-contato') ? $('#cliente-contato').value.trim() : '',
+      endereco: $('#cliente-endereco') ? $('#cliente-endereco').value.trim() : ''
+    };
+    if (!data.nome || !data.contato) return;
+    if (id) {
+      await db.clientes.update(id, data);
+      toast('Cliente atualizado', 'success');
+    } else {
+      await db.clientes.add(data);
+      toast('Cliente cadastrado', 'success');
+    }
+    closeModal('modal-cliente');
+    renderClientes();
+    renderHome();
+  });
+}
 
 // =========================================================
 // 8. MARCAS & MODELOS
@@ -249,6 +276,8 @@ $('#form-cliente').addEventListener('submit', async (e) => {
 async function renderMarcas() {
   const marcas = await db.marcas.orderBy('nome').toArray();
   const lista = $('#lista-marcas');
+  if (!lista) return;
+  
   if (marcas.length === 0) {
     lista.innerHTML = '<li class="list-empty">Nenhuma marca cadastrada.</li>';
     return;
@@ -279,43 +308,51 @@ async function renderMarcas() {
 }
 
 async function abrirModalMarca(id) {
-  $('#form-marca').reset();
-  $('#marca-id').value = '';
-  $('#modal-marca-titulo').textContent = 'Nova Marca';
+  const form = $('#form-marca');
+  if (form) form.reset();
+  const idEl = $('#marca-id'); if (idEl) idEl.value = '';
+  const titulo = $('#modal-marca-titulo'); if (titulo) titulo.textContent = 'Nova Marca';
+  
   if (id) {
     const m = await db.marcas.get(id);
     if (m) {
-      $('#marca-id').value = m.id;
-      $('#marca-nome').value = m.nome || '';
-      $('#modal-marca-titulo').textContent = 'Editar Marca';
+      if (idEl) idEl.value = m.id;
+      const nomeEl = $('#marca-nome'); if (nomeEl) nomeEl.value = m.nome || '';
+      if (titulo) titulo.textContent = 'Editar Marca';
     }
   }
   openModal('modal-marca');
-  setTimeout(() => $('#marca-nome').focus(), 100);
+  setTimeout(() => { const el = $('#marca-nome'); if (el) el.focus(); }, 100);
 }
 
-$('#btn-nova-marca').addEventListener('click', () => abrirModalMarca());
+const btnNovaMarca = $('#btn-nova-marca');
+if (btnNovaMarca) btnNovaMarca.addEventListener('click', () => abrirModalMarca());
 
-$('#form-marca').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const id = $('#marca-id').value ? Number($('#marca-id').value) : null;
-  const nome = $('#marca-nome').value.trim();
-  if (!nome) return;
-  if (id) {
-    await db.marcas.update(id, { nome });
-    toast('Marca atualizada', 'success');
-  } else {
-    await db.marcas.add({ nome });
-    toast('Marca cadastrada', 'success');
-  }
-  closeModal('modal-marca');
-  renderMarcas();
-});
+const formMarca = $('#form-marca');
+if (formMarca) {
+  formMarca.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = $('#marca-id') && $('#marca-id').value ? Number($('#marca-id').value) : null;
+    const nome = $('#marca-nome') ? $('#marca-nome').value.trim() : '';
+    if (!nome) return;
+    if (id) {
+      await db.marcas.update(id, { nome });
+      toast('Marca atualizada', 'success');
+    } else {
+      await db.marcas.add({ nome });
+      toast('Marca cadastrada', 'success');
+    }
+    closeModal('modal-marca');
+    renderMarcas();
+  });
+}
 
 async function renderModelos() {
   const [modelos, marcas] = await Promise.all([db.modelos.toArray(), db.marcas.toArray()]);
   const marcaMap = Object.fromEntries(marcas.map(m => [m.id, m.nome]));
   const lista = $('#lista-modelos');
+  if (!lista) return;
+  
   if (modelos.length === 0) {
     lista.innerHTML = '<li class="list-empty">Nenhum modelo cadastrado.</li>';
     return;
@@ -350,53 +387,64 @@ async function renderModelos() {
 }
 
 async function abrirModalModelo(id) {
-  $('#form-modelo').reset();
-  $('#modelo-id').value = '';
-  $('#modal-modelo-titulo').textContent = 'Novo Modelo';
+  const form = $('#form-modelo'); if (form) form.reset();
+  const idEl = $('#modelo-id'); if (idEl) idEl.value = '';
+  const titulo = $('#modal-modelo-titulo'); if (titulo) titulo.textContent = 'Novo Modelo';
+  
   const marcas = await db.marcas.orderBy('nome').toArray();
   const sel = $('#modelo-marca');
-  sel.innerHTML = '<option value="">— Selecione —</option>' + marcas.map(m => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
+  if (sel) {
+    sel.innerHTML = '<option value="">— Selecione —</option>' + marcas.map(m => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
+  }
+  
   if (id) {
     const m = await db.modelos.get(id);
     if (m) {
-      $('#modelo-id').value = m.id;
-      $('#modelo-marca').value = m.marcaId;
-      $('#modelo-nome').value = m.nome || '';
-      $('#modal-modelo-titulo').textContent = 'Editar Modelo';
+      if (idEl) idEl.value = m.id;
+      if (sel) sel.value = m.marcaId;
+      const nomeEl = $('#modelo-nome'); if (nomeEl) nomeEl.value = m.nome || '';
+      if (titulo) titulo.textContent = 'Editar Modelo';
     }
   }
   openModal('modal-modelo');
-  setTimeout(() => $('#modelo-nome').focus(), 100);
+  setTimeout(() => { const el = $('#modelo-nome'); if (el) el.focus(); }, 100);
 }
 
-$('#btn-novo-modelo').addEventListener('click', () => abrirModalModelo());
+const btnNovoModelo = $('#btn-novo-modelo');
+if (btnNovoModelo) btnNovoModelo.addEventListener('click', () => abrirModalModelo());
 
-$('#form-modelo').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const id = $('#modelo-id').value ? Number($('#modelo-id').value) : null;
-  const marcaId = Number($('#modelo-marca').value);
-  const nome = $('#modelo-nome').value.trim();
-  if (!marcaId || !nome) { toast('Informe marca e nome', 'error'); return; }
-  if (id) {
-    await db.modelos.update(id, { marcaId, nome });
-    toast('Modelo atualizado', 'success');
-  } else {
-    await db.modelos.add({ marcaId, nome });
-    toast('Modelo cadastrado', 'success');
-  }
-  closeModal('modal-modelo');
-  renderModelos();
-});
+const formModelo = $('#form-modelo');
+if (formModelo) {
+  formModelo.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = $('#modelo-id') && $('#modelo-id').value ? Number($('#modelo-id').value) : null;
+    const marcaId = $('#modelo-marca') ? Number($('#modelo-marca').value) : 0;
+    const nome = $('#modelo-nome') ? $('#modelo-nome').value.trim() : '';
+    if (!marcaId || !nome) { toast('Informe marca e nome', 'error'); return; }
+    if (id) {
+      await db.modelos.update(id, { marcaId, nome });
+      toast('Modelo atualizado', 'success');
+    } else {
+      await db.modelos.add({ marcaId, nome });
+      toast('Modelo cadastrado', 'success');
+    }
+    closeModal('modal-modelo');
+    renderModelos();
+  });
+}
 
 // =========================================================
 // 9. PEÇAS
 // =========================================================
 async function renderPecas() {
   const pecas = await db.pecas.toArray();
-  const busca = ($('#busca-pecas').value || '').toLowerCase().trim();
+  const buscaInput = $('#busca-pecas');
+  const busca = (buscaInput ? buscaInput.value : '').toLowerCase().trim();
   const filtradas = pecas.filter(p => !busca || p.nome.toLowerCase().includes(busca) || (p.categoria || '').toLowerCase().includes(busca));
   filtradas.sort((a, b) => a.nome.localeCompare(b.nome));
   const lista = $('#lista-pecas');
+  if (!lista) return;
+  
   if (filtradas.length === 0) { lista.innerHTML = '<li class="list-empty">Nenhuma peça encontrada.</li>'; return; }
   lista.innerHTML = filtradas.map(p => {
     const low = (p.quantidade || 0) <= 2;
@@ -432,14 +480,17 @@ async function renderPecas() {
 }
 
 async function renderEstoque() { renderPecas(); renderMarcas(); renderModelos(); }
-$('#busca-pecas').addEventListener('input', renderPecas);
+const buscaPecasEl = $('#busca-pecas');
+if (buscaPecasEl) buscaPecasEl.addEventListener('input', renderPecas);
 
 $$('.tab').forEach(tab => {
   tab.addEventListener('click', () => {
     const parent = tab.closest('.tabs');
+    if (!parent) return;
     parent.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
     const screen = tab.closest('.screen');
+    if (!screen) return;
     screen.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
     const target = $('#tab-' + tab.dataset.tab);
     if (target) target.classList.add('active');
@@ -447,65 +498,77 @@ $$('.tab').forEach(tab => {
 });
 
 async function abrirModalPeca(id) {
-  $('#form-peca').reset();
-  $('#peca-id').value = '';
-  $('#modal-peca-titulo').textContent = 'Nova Peça';
-  $('#peca-quantidade').value = '0';
-  $('#peca-preco-custo').value = '0.00';
-  $('#peca-preco-venda').value = '0.00';
+  const form = $('#form-peca'); if (form) form.reset();
+  const idEl = $('#peca-id'); if (idEl) idEl.value = '';
+  const titulo = $('#modal-peca-titulo'); if (titulo) titulo.textContent = 'Nova Peça';
+  
+  const qtdEl = $('#peca-quantidade'); if (qtdEl) qtdEl.value = '0';
+  const custoEl = $('#peca-preco-custo'); if (custoEl) custoEl.value = '0.00';
+  const vendaEl = $('#peca-preco-venda'); if (vendaEl) vendaEl.value = '0.00';
+
   const [marcas, modelos] = await Promise.all([db.marcas.orderBy('nome').toArray(), db.modelos.toArray()]);
   const marcaMap = Object.fromEntries(marcas.map(m => [m.id, m.nome]));
   let selecionados = [];
+  
   if (id) {
     const p = await db.pecas.get(id);
     if (p) {
-      $('#peca-id').value = p.id;
-      $('#peca-nome').value = p.nome || '';
-      $('#peca-categoria').value = p.categoria || 'Tela';
-      $('#peca-quantidade').value = p.quantidade || 0;
-      $('#peca-preco-custo').value = p.precoCusto || 0;
-      $('#peca-preco-venda').value = p.precoVenda || 0;
+      if (idEl) idEl.value = p.id;
+      const nomeEl = $('#peca-nome'); if (nomeEl) nomeEl.value = p.nome || '';
+      const catEl = $('#peca-categoria'); if (catEl) catEl.value = p.categoria || 'Tela';
+      if (qtdEl) qtdEl.value = p.quantidade || 0;
+      if (custoEl) custoEl.value = p.precoCusto || 0;
+      if (vendaEl) vendaEl.value = p.precoVenda || 0;
       selecionados = p.modelosIds || [];
-      $('#modal-peca-titulo').textContent = 'Editar Peça';
+      if (titulo) titulo.textContent = 'Editar Peça';
     }
   }
+  
   const list = $('#peca-modelos-list');
-  if (modelos.length === 0) {
-    list.innerHTML = '<div class="muted" style="padding:6px">Cadastre marcas e modelos primeiro.</div>';
-  } else {
-    modelos.sort((a, b) => (marcaMap[a.marcaId] || '').localeCompare(marcaMap[b.marcaId] || '') || a.nome.localeCompare(b.nome));
-    list.innerHTML = modelos.map(m => `<label><input type="checkbox" value="${m.id}" ${selecionados.includes(m.id) ? 'checked' : ''}> ${escapeHtml((marcaMap[m.marcaId] || '') + ' ' + m.nome)}</label>`).join('');
+  if (list) {
+    if (modelos.length === 0) {
+      list.innerHTML = '<div class="muted" style="padding:6px">Cadastre marcas e modelos primeiro.</div>';
+    } else {
+      modelos.sort((a, b) => (marcaMap[a.marcaId] || '').localeCompare(marcaMap[b.marcaId] || '') || a.nome.localeCompare(b.nome));
+      list.innerHTML = modelos.map(m => `<label><input type="checkbox" value="${m.id}" ${selecionados.includes(m.id) ? 'checked' : ''}> ${escapeHtml((marcaMap[m.marcaId] || '') + ' ' + m.nome)}</label>`).join('');
+    }
   }
+  
   openModal('modal-peca');
-  setTimeout(() => $('#peca-nome').focus(), 100);
+  setTimeout(() => { const el = $('#peca-nome'); if (el) el.focus(); }, 100);
 }
 
-$('#btn-nova-peca').addEventListener('click', () => abrirModalPeca());
+const btnNovaPeca = $('#btn-nova-peca');
+if (btnNovaPeca) btnNovaPeca.addEventListener('click', () => abrirModalPeca());
 
-$('#form-peca').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const id = $('#peca-id').value ? Number($('#peca-id').value) : null;
-  const modelosIds = Array.from($('#peca-modelos-list').querySelectorAll('input:checked')).map(inp => Number(inp.value));
-  const data = {
-    nome: $('#peca-nome').value.trim(),
-    categoria: $('#peca-categoria').value,
-    quantidade: Number($('#peca-quantidade').value) || 0,
-    precoCusto: Number($('#peca-preco-custo').value) || 0,
-    precoVenda: Number($('#peca-preco-venda').value) || 0,
-    modelosIds
-  };
-  if (!data.nome) { toast('Informe o nome da peça', 'error'); return; }
-  if (id) {
-    await db.pecas.update(id, data);
-    toast('Peça atualizada', 'success');
-  } else {
-    await db.pecas.add(data);
-    toast('Peça cadastrada', 'success');
-  }
-  closeModal('modal-peca');
-  renderPecas();
-  renderHome();
-});
+const formPeca = $('#form-peca');
+if (formPeca) {
+  formPeca.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = $('#peca-id') && $('#peca-id').value ? Number($('#peca-id').value) : null;
+    const listEl = $('#peca-modelos-list');
+    const modelosIds = listEl ? Array.from(listEl.querySelectorAll('input:checked')).map(inp => Number(inp.value)) : [];
+    const data = {
+      nome: $('#peca-nome') ? $('#peca-nome').value.trim() : '',
+      categoria: $('#peca-categoria') ? $('#peca-categoria').value : 'Outros',
+      quantidade: $('#peca-quantidade') ? (Number($('#peca-quantidade').value) || 0) : 0,
+      precoCusto: $('#peca-preco-custo') ? (Number($('#peca-preco-custo').value) || 0) : 0,
+      precoVenda: $('#peca-preco-venda') ? (Number($('#peca-preco-venda').value) || 0) : 0,
+      modelosIds
+    };
+    if (!data.nome) { toast('Informe o nome da peça', 'error'); return; }
+    if (id) {
+      await db.pecas.update(id, data);
+      toast('Peça atualizada', 'success');
+    } else {
+      await db.pecas.add(data);
+      toast('Peça cadastrada', 'success');
+    }
+    closeModal('modal-peca');
+    renderPecas();
+    renderHome();
+  });
+}
 
 // =========================================================
 // 10. ORDENS DE SERVIÇO
@@ -518,6 +581,8 @@ async function renderOSList() {
   const clienteMap = Object.fromEntries(clientes.map(c => [c.id, c.nome]));
   ordens.sort((a, b) => (b.dataEntrada || '').localeCompare(a.dataEntrada || '') || b.id - a.id);
   const lista = $('#lista-os');
+  if (!lista) return;
+  
   if (ordens.length === 0) { lista.innerHTML = '<li class="list-empty">Nenhuma OS cadastrada.</li>'; return; }
   lista.innerHTML = ordens.map(o => `
     <li data-id="${o.id}">
@@ -549,64 +614,76 @@ async function renderOSList() {
   });
 }
 
-$('#btn-nova-os').addEventListener('click', () => abrirModalOS());
+const btnNovaOs = $('#btn-nova-os');
+if (btnNovaOs) btnNovaOs.addEventListener('click', () => abrirModalOS());
 
 async function abrirModalOS(id) {
-  $('#form-os').reset();
-  $('#os-id').value = '';
-  $('#os-editando-id').value = '';
-  $('#modal-os-titulo').textContent = 'Nova Ordem de Serviço';
+  const form = $('#form-os'); if (form) form.reset();
+  const idEl = $('#os-id'); if (idEl) idEl.value = '';
+  const editIdEl = $('#os-editando-id'); if (editIdEl) editIdEl.value = '';
+  const titulo = $('#modal-os-titulo'); if (titulo) titulo.textContent = 'Nova Ordem de Serviço';
   osItens = [];
   osEditando = null;
 
-  // Popular Selects de Marcas no Filtro
   const marcas = await db.marcas.orderBy('nome').toArray();
-  $('#os-marca-filtro').innerHTML = '<option value="">— Todas —</option>' + marcas.map(m => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
-  $('#os-modelo-filtro').innerHTML = '<option value="">— Todos —</option>';
+  const selMarca = $('#os-marca');
+  if (selMarca) selMarca.innerHTML = '<option value="">— Selecione —</option>' + marcas.map(m => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
+  
+  const selModelo = $('#os-modelo');
+  if (selModelo) selModelo.innerHTML = '<option value="">— Selecione a marca primeiro —</option>';
+  
+  const filtroMarca = $('#os-filtro-marca');
+  if (filtroMarca) filtroMarca.innerHTML = '<option value="">Marca (Todas)</option>' + marcas.map(m => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
+  
+  const filtroModelo = $('#os-filtro-modelo');
+  if (filtroModelo) filtroModelo.innerHTML = '<option value="">Modelo (Todos)</option>';
 
-  // Popular Select de Peças
   await atualizarPecasSelect();
 
-  $('#os-data-entrada').value = todayISO();
-  $('#os-garantia').value = '3';
-  $('#os-status').value = 'Orçamento';
-  $('#os-pago').checked = false;
-  $('#os-ocultar-valores').checked = false;
-  $('#os-forma-pagamento').value = '';
-  $('#os-desconto').value = '0.00';
-  $('#os-acrescimo').value = '0.00';
-  $('#os-cliente-busca').value = '';
-  $('#os-cliente').value = '';
-  $('#os-cliente-sugestoes').hidden = true;
+  const dataEntradaEl = $('#os-data-entrada'); if (dataEntradaEl) dataEntradaEl.value = todayISO();
+  const garantiaEl = $('#os-garantia'); if (garantiaEl) garantiaEl.value = '3';
+  const statusEl = $('#os-status'); if (statusEl) statusEl.value = 'Orçamento';
+  const pagoEl = $('#os-pago'); if (pagoEl) pagoEl.checked = false;
+  const ocultarEl = $('#os-ocultar-valores'); if (ocultarEl) ocultarEl.checked = false;
+  const formaEl = $('#os-forma-pagamento'); if (formaEl) formaEl.value = '';
+  const descEl = $('#os-desconto'); if (descEl) descEl.value = '0.00';
+  const acresEl = $('#os-acrescimo'); if (acresEl) acresEl.value = '0.00';
+  const clienteBuscaEl = $('#os-cliente-busca'); if (clienteBuscaEl) clienteBuscaEl.value = '';
+  const clienteEl = $('#os-cliente'); if (clienteEl) clienteEl.value = '';
+  const sugestoesEl = $('#os-cliente-sugestoes'); if (sugestoesEl) sugestoesEl.hidden = true;
 
   if (id) {
     const o = await db.ordens.get(id);
     if (o) {
       osEditando = o;
-      $('#os-id').value = o.id;
-      $('#os-editando-id').value = o.id;
-      $('#modal-os-titulo').textContent = 'Editar OS #' + o.id;
+      if (idEl) idEl.value = o.id;
+      if (editIdEl) editIdEl.value = o.id;
+      if (titulo) titulo.textContent = 'Editar OS #' + o.id;
       
-      // Setar Cliente com busca
       const cliente = await db.clientes.get(o.clienteId);
       if (cliente) {
-        $('#os-cliente').value = cliente.id;
-        $('#os-cliente-busca').value = `${cliente.nome} (${cliente.contato || ''})`;
+        if (clienteEl) clienteEl.value = cliente.id;
+        if (clienteBuscaEl) clienteBuscaEl.value = `${cliente.nome} (${cliente.contato || ''})`;
       }
       
-      $('#os-defeito').value = o.defeito || '';
-      $('#os-data-entrada').value = o.dataEntrada || todayISO();
-      $('#os-garantia').value = o.garantia != null ? o.garantia : 3;
-      $('#os-status').value = o.status || 'Orçamento';
-      $('#os-desconto').value = o.desconto || 0;
-      $('#os-acrescimo').value = o.acrescimo || 0;
-      $('#os-pago').checked = !!o.pago;
-      $('#os-ocultar-valores').checked = !!o.ocultarValores;
-      $('#os-forma-pagamento').value = o.formaPagamento || '';
+      if (o.marcaId) {
+        if (selMarca) selMarca.value = o.marcaId;
+        await atualizarModelosSelect(o.marcaId);
+        if (o.modeloId && selModelo) selModelo.value = o.modeloId;
+      }
+
+      const defeitoEl = $('#os-defeito'); if (defeitoEl) defeitoEl.value = o.defeito || '';
+      if (dataEntradaEl) dataEntradaEl.value = o.dataEntrada || todayISO();
+      if (garantiaEl) garantiaEl.value = o.garantia != null ? o.garantia : 3;
+      if (statusEl) statusEl.value = o.status || 'Orçamento';
+      if (descEl) descEl.value = o.desconto || 0;
+      if (acresEl) acresEl.value = o.acrescimo || 0;
+      if (pagoEl) pagoEl.checked = !!o.pago;
+      if (ocultarEl) ocultarEl.checked = !!o.ocultarValores;
+      if (formaEl) formaEl.value = o.formaPagamento || '';
       
       osItens = (o.itens || []).map(i => ({ ...i }));
       renderItensOS();
-      await atualizarPecasSelect(o.marcaId, o.modeloId);
     }
   } else {
     renderItensOS();
@@ -620,68 +697,94 @@ async function abrirModalOS(id) {
 const sugestoesCliente = $('#os-cliente-sugestoes');
 const inputBuscaCliente = $('#os-cliente-busca');
 
-inputBuscaCliente.addEventListener('input', async (e) => {
-  const termo = e.target.value.toLowerCase().trim();
-  if (termo.length < 2) { sugestoesCliente.hidden = true; return; }
-  
-  const clientes = await db.clientes.toArray();
-  const filtrados = clientes.filter(c => c.nome.toLowerCase().includes(termo) || (c.contato || '').includes(termo)).slice(0, 10);
-  
-  if (filtrados.length === 0) {
-    sugestoesCliente.innerHTML = '<li style="color:var(--text-muted);cursor:default">Nenhum cliente encontrado.</li>';
+if (inputBuscaCliente && sugestoesCliente) {
+  inputBuscaCliente.addEventListener('input', async (e) => {
+    const termo = e.target.value.toLowerCase().trim();
+    if (termo.length < 2) { sugestoesCliente.hidden = true; return; }
+    
+    const clientes = await db.clientes.toArray();
+    const filtrados = clientes.filter(c => c.nome.toLowerCase().includes(termo) || (c.contato || '').includes(termo)).slice(0, 10);
+    
+    if (filtrados.length === 0) {
+      sugestoesCliente.innerHTML = '<li style="color:var(--text-muted);cursor:default">Nenhum cliente encontrado.</li>';
+      sugestoesCliente.hidden = false;
+      return;
+    }
+    
+    sugestoesCliente.innerHTML = filtrados.map(c => `<li data-id="${c.id}" data-nome="${escapeHtml(c.nome)}" data-contato="${escapeHtml(c.contato || '')}"><strong>${escapeHtml(c.nome)}</strong> <span class="muted" style="margin-left:5px">${escapeHtml(c.contato || '')}</span></li>`).join('');
     sugestoesCliente.hidden = false;
-    return;
-  }
-  
-  sugestoesCliente.innerHTML = filtrados.map(c => `<li data-id="${c.id}" data-nome="${escapeHtml(c.nome)}" data-contato="${escapeHtml(c.contato || '')}"><strong>${escapeHtml(c.nome)}</strong> <span class="muted" style="margin-left:5px">${escapeHtml(c.contato || '')}</span></li>`).join('');
-  sugestoesCliente.hidden = false;
-});
+  });
 
-sugestoesCliente.addEventListener('click', (e) => {
-  const li = e.target.closest('li');
-  if (!li || !li.dataset.id) return;
-  $('#os-cliente').value = li.dataset.id;
-  inputBuscaCliente.value = `${li.dataset.nome} (${li.dataset.contato})`;
-  sugestoesCliente.hidden = true;
-});
-
-document.addEventListener('click', (e) => {
-  if (!inputBuscaCliente.contains(e.target) && !sugestoesCliente.contains(e.target)) {
+  sugestoesCliente.addEventListener('click', (e) => {
+    const li = e.target.closest('li');
+    if (!li || !li.dataset.id) return;
+    const hidden = $('#os-cliente');
+    if (hidden) hidden.value = li.dataset.id;
+    inputBuscaCliente.value = `${li.dataset.nome} (${li.dataset.contato})`;
     sugestoesCliente.hidden = true;
-  }
-});
+  });
 
-// Filtros de Marca/Modelo na OS
-$('#os-marca-filtro').addEventListener('change', async () => {
-  const marcaId = Number($('#os-marca-filtro').value);
-  const selModelo = $('#os-modelo-filtro');
-  if (!marcaId) {
-    selModelo.innerHTML = '<option value="">— Todos —</option>';
-  } else {
-    const modelos = await db.modelos.where('marcaId').equals(marcaId).toArray();
-    selModelo.innerHTML = '<option value="">— Todos —</option>' + modelos.map(m => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
-  }
-  await atualizarPecasSelect();
-});
+  document.addEventListener('click', (e) => {
+    if (!inputBuscaCliente.contains(e.target) && !sugestoesCliente.contains(e.target)) {
+      sugestoesCliente.hidden = true;
+    }
+  });
+}
 
-$('#os-modelo-filtro').addEventListener('change', atualizarPecasSelect);
+// Atualiza Modelos do Aparelho
+const selMarcaAparelho = $('#os-marca');
+if (selMarcaAparelho) {
+  selMarcaAparelho.addEventListener('change', async () => {
+    await atualizarModelosSelect(Number(selMarcaAparelho.value));
+  });
+}
 
-async function atualizarPecasSelect(marcaId = null, modeloId = null) {
-  if (!marcaId) marcaId = Number($('#os-marca-filtro').value);
-  if (!modeloId) modeloId = Number($('#os-modelo-filtro').value);
+async function atualizarModelosSelect(marcaId) {
+  const sel = $('#os-modelo');
+  if (!sel) return;
+  if (!marcaId) { sel.innerHTML = '<option value="">— Selecione —</option>'; return; }
+  const modelos = await db.modelos.where('marcaId').equals(marcaId).toArray();
+  modelos.sort((a, b) => a.nome.localeCompare(b.nome));
+  sel.innerHTML = '<option value="">— Selecione —</option>' + modelos.map(m => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
+}
+
+// Filtros para Adicionar Peças
+const filtroMarcaEl = $('#os-filtro-marca');
+if (filtroMarcaEl) {
+  filtroMarcaEl.addEventListener('change', async () => {
+    const marcaId = Number(filtroMarcaEl.value);
+    const selModelo = $('#os-filtro-modelo');
+    if (!selModelo) return;
+    if (!marcaId) {
+      selModelo.innerHTML = '<option value="">Modelo (Todos)</option>';
+    } else {
+      const modelos = await db.modelos.where('marcaId').equals(marcaId).toArray();
+      selModelo.innerHTML = '<option value="">Modelo (Todos)</option>' + modelos.map(m => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
+    }
+    await atualizarPecasSelect();
+  });
+}
+
+const filtroModeloEl = $('#os-filtro-modelo');
+if (filtroModeloEl) filtroModeloEl.addEventListener('change', atualizarPecasSelect);
+
+async function atualizarPecasSelect() {
+  const marcaId = $('#os-filtro-marca') ? Number($('#os-filtro-marca').value) : 0;
+  const modeloId = $('#os-filtro-modelo') ? Number($('#os-filtro-modelo').value) : 0;
   
   let pecas = await db.pecas.orderBy('nome').toArray();
   
   if (modeloId) {
     pecas = pecas.filter(p => p.modelosIds && p.modelosIds.includes(modeloId));
   } else if (marcaId) {
-    // Se só a marca foi selecionada, busca modelos da marca para filtrar as peças
     const modelos = await db.modelos.where('marcaId').equals(marcaId).toArray();
     const idsModelos = modelos.map(m => m.id);
     pecas = pecas.filter(p => p.modelosIds && p.modelosIds.some(id => idsModelos.includes(id)));
   }
   
   const sel = $('#os-select-peca');
+  if (!sel) return;
+  
   if (pecas.length === 0) {
     sel.innerHTML = '<option value="">— Nenhuma peça compatível —</option>';
     return;
@@ -690,30 +793,40 @@ async function atualizarPecasSelect(marcaId = null, modeloId = null) {
 }
 
 // Adicionar Mão de Obra
-$('#btn-add-mao-obra').addEventListener('click', () => {
-  const valor = Number($('#os-mao-obra').value);
-  if (!valor || valor <= 0) { toast('Informe o valor da mão de obra', 'error'); return; }
-  osItens.push({ tipo: 'mao-obra', descricao: 'Mão de Obra', valor });
-  $('#os-mao-obra').value = '';
-  renderItensOS();
-  atualizarTotalOS();
-});
+const btnAddMaoObra = $('#btn-add-mao-obra');
+if (btnAddMaoObra) {
+  btnAddMaoObra.addEventListener('click', () => {
+    const input = $('#os-mao-obra');
+    const valor = input ? Number(input.value) : 0;
+    if (!valor || valor <= 0) { toast('Informe o valor da mão de obra', 'error'); return; }
+    osItens.push({ tipo: 'mao-obra', descricao: 'Mão de Obra', valor });
+    if (input) input.value = '';
+    renderItensOS();
+    atualizarTotalOS();
+  });
+}
 
 // Adicionar Peça
-$('#btn-add-peca').addEventListener('click', async () => {
-  const pecaId = Number($('#os-select-peca').value);
-  if (!pecaId) { toast('Selecione uma peça', 'error'); return; }
-  const peca = await db.pecas.get(pecaId);
-  if (!peca) return;
-  if ((peca.quantidade || 0) <= 0) toast('Sem estoque! Item adicionado sem baixa.', 'error');
-  osItens.push({ tipo: 'peca', pecaId: peca.id, nome: peca.nome, valor: peca.precoVenda || 0, quantidade: 1 });
-  $('#os-select-peca').value = '';
-  renderItensOS();
-  atualizarTotalOS();
-});
+const btnAddPeca = $('#btn-add-peca');
+if (btnAddPeca) {
+  btnAddPeca.addEventListener('click', async () => {
+    const sel = $('#os-select-peca');
+    const pecaId = sel ? Number(sel.value) : 0;
+    if (!pecaId) { toast('Selecione uma peça', 'error'); return; }
+    const peca = await db.pecas.get(pecaId);
+    if (!peca) return;
+    if ((peca.quantidade || 0) <= 0) toast('Sem estoque! Item adicionado sem baixa.', 'error');
+    osItens.push({ tipo: 'peca', pecaId: peca.id, nome: peca.nome, valor: peca.precoVenda || 0, quantidade: 1 });
+    if (sel) sel.value = '';
+    renderItensOS();
+    atualizarTotalOS();
+  });
+}
 
 function renderItensOS() {
   const ul = $('#os-lista-itens');
+  if (!ul) return;
+  
   if (osItens.length === 0) { ul.innerHTML = '<li class="list-empty">Nenhum item adicionado.</li>'; return; }
   ul.innerHTML = osItens.map((it, idx) => `
     <li>
@@ -741,202 +854,222 @@ function calcularSubtotal() { return osItens.reduce((s, it) => s + (it.valor || 
 
 function atualizarTotalOS() {
   const subtotal = calcularSubtotal();
-  const desconto = Number($('#os-desconto').value) || 0;
-  const acrescimo = Number($('#os-acrescimo').value) || 0;
+  const descEl = $('#os-desconto');
+  const acresEl = $('#os-acrescimo');
+  const totalEl = $('#os-total');
+  
+  const desconto = descEl ? (Number(descEl.value) || 0) : 0;
+  const acrescimo = acresEl ? (Number(acresEl.value) || 0) : 0;
   const total = Math.max(0, subtotal - desconto + acrescimo);
-  $('#os-total').textContent = money(total);
+  
+  if (totalEl) totalEl.textContent = money(total);
 }
 
-$('#os-desconto').addEventListener('input', atualizarTotalOS);
-$('#os-acrescimo').addEventListener('input', atualizarTotalOS);
+const descInput = $('#os-desconto');
+if (descInput) descInput.addEventListener('input', atualizarTotalOS);
+
+const acresInput = $('#os-acrescimo');
+if (acresInput) acresInput.addEventListener('input', atualizarTotalOS);
 
 // Salvar OS
-$('#form-os').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const clienteId = Number($('#os-cliente').value);
-  const defeito = $('#os-defeito').value.trim();
-  const dataEntrada = $('#os-data-entrada').value;
-  
-  if (!clienteId || !defeito || !dataEntrada) {
-    toast('Preencha cliente, defeito e data', 'error');
-    return;
-  }
-
-  const garantia = Number($('#os-garantia').value) || 0;
-  const status = $('#os-status').value;
-  const desconto = Number($('#os-desconto').value) || 0;
-  const acrescimo = Number($('#os-acrescimo').value) || 0;
-  const subtotal = calcularSubtotal();
-  const total = Math.max(0, subtotal - desconto + acrescimo);
-  const pago = $('#os-pago').checked;
-  const ocultarValores = $('#os-ocultar-valores').checked;
-  const formaPagamento = $('#os-forma-pagamento').value;
-
-  // Pega o primeiro item para Marca/Modelo (compatibilidade antiga)
-  const pecaItem = osItens.find(i => i.tipo === 'peca');
-  let marcaId = 0, modeloId = 0;
-  if (pecaItem) {
-    const p = await db.pecas.get(pecaItem.pecaId);
-    if (p && p.modelosIds && p.modelosIds.length > 0) {
-      modeloId = p.modelosIds[0];
-      const m = await db.modelos.get(modeloId);
-      if (m) marcaId = m.marcaId;
-    }
-  }
-
-  const osData = {
-    clienteId, marcaId, modeloId, defeito, dataEntrada, garantia, status,
-    desconto, acrescimo, subtotal, total, pago, ocultarValores, formaPagamento,
-    itens: osItens.map(it => ({ ...it })),
-    atualizadoEm: new Date().toISOString()
-  };
-
-  showLoading(true);
-  try {
-    const id = $('#os-id').value ? Number($('#os-id').value) : null;
+const formOs = $('#form-os');
+if (formOs) {
+  formOs.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const clienteId = $('#os-cliente') ? Number($('#os-cliente').value) : 0;
+    const marcaId = $('#os-marca') ? Number($('#os-marca').value) : 0;
+    const modeloId = $('#os-modelo') ? Number($('#os-modelo').value) : 0;
+    const defeito = $('#os-defeito') ? $('#os-defeito').value.trim() : '';
+    const dataEntrada = $('#os-data-entrada') ? $('#os-data-entrada').value : '';
     
-    if (id && osEditando && Array.isArray(osEditando.itens)) {
-      for (const it of osEditando.itens) {
-        if (it.tipo === 'peca' && it.pecaId) {
-          const peca = await db.pecas.get(it.pecaId);
-          if (peca) await db.pecas.update(it.pecaId, { quantidade: (peca.quantidade || 0) + (it.quantidade || 1) });
-        }
-      }
+    if (!clienteId || !marcaId || !modeloId || !defeito || !dataEntrada) {
+      toast('Preencha todos os campos obrigatórios', 'error');
+      return;
     }
 
-    for (const it of osItens) {
-      if (it.tipo === 'peca' && it.pecaId) {
-        const peca = await db.pecas.get(it.pecaId);
-        if (peca && (peca.quantidade || 0) > 0) {
-          const baixa = Math.min(it.quantidade || 1, peca.quantidade || 0);
-          await db.pecas.update(it.pecaId, { quantidade: (peca.quantidade || 0) - baixa });
-        }
-      }
-    }
-
-    if (id) {
-      osData.hashValidacao = gerarHash(id, clienteId); // Salva hash se editou
-      await db.ordens.update(id, osData);
-      toast('OS atualizada', 'success');
-    } else {
-      osData.criadoEm = new Date().toISOString();
-      const newId = await db.ordens.add(osData);
-      osData.hashValidacao = gerarHash(newId, clienteId);
-      await db.ordens.update(newId, { hashValidacao: osData.hashValidacao });
-      toast('OS cadastrada', 'success');
-    }
-    closeModal('modal-os');
-    renderOSList();
-    renderHome();
-  } catch (err) { console.error(err); toast('Erro ao salvar OS', 'error'); } finally { showLoading(false); }
-});
-
-// =========================================================
-// 11. GERAR PDF (COM QR CODE E OPÇÃO DE OCULTAR VALORES)
-// =========================================================
-$('#btn-gerar-pdf').addEventListener('click', async () => {
-  try {
-    if (!window.jspdf || !window.jspdf.jsPDF) { toast('Biblioteca PDF não carregada', 'error'); return; }
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    const pageW = 210, pageH = 297;
-    let y = 15;
-
-    const clienteId = Number($('#os-cliente').value);
-    const [cliente] = await Promise.all([clienteId ? db.clientes.get(clienteId) : null]);
-    const defeito = $('#os-defeito').value.trim();
-    const dataEntrada = $('#os-data-entrada').value;
-    const garantia = Number($('#os-garantia').value) || 0;
-    const status = $('#os-status').value;
-    const desconto = Number($('#os-desconto').value) || 0;
-    const acrescimo = Number($('#os-acrescimo').value) || 0;
+    const garantia = $('#os-garantia') ? (Number($('#os-garantia').value) || 0) : 0;
+    const status = $('#os-status') ? $('#os-status').value : 'Orçamento';
+    const desconto = $('#os-desconto') ? (Number($('#os-desconto').value) || 0) : 0;
+    const acrescimo = $('#os-acrescimo') ? (Number($('#os-acrescimo').value) || 0) : 0;
     const subtotal = calcularSubtotal();
     const total = Math.max(0, subtotal - desconto + acrescimo);
-    const pago = $('#os-pago').checked;
-    const ocultarValores = $('#os-ocultar-valores').checked;
-    const formaPagamento = $('#os-forma-pagamento').value;
-    const osId = $('#os-id').value ? Number($('#os-id').value) : 'NOVO';
-    const hashValidacao = osId !== 'NOVO' ? gerarHash(osId, clienteId) : 'PENDENTE';
+    const pago = $('#os-pago') ? $('#os-pago').checked : false;
+    const ocultarValores = $('#os-ocultar-valores') ? $('#os-ocultar-valores').checked : false;
+    const formaPagamento = $('#os-forma-pagamento') ? $('#os-forma-pagamento').value : '';
 
-    // Header
-    doc.setFillColor(0, 119, 182); doc.rect(0, 0, pageW, 22, 'F');
-    doc.setFillColor(0, 180, 216); doc.circle(18, 11, 6, 'F');
-    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('S', 18, 13, { align: 'center' });
-    doc.setFontSize(16); doc.text('SamTech', 30, 12);
-    doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.text('Assistência Técnica — Ordem de Serviço', 30, 17);
+    const osData = {
+      clienteId, marcaId, modeloId, defeito, dataEntrada, garantia, status,
+      desconto, acrescimo, subtotal, total, pago, ocultarValores, formaPagamento,
+      itens: osItens.map(it => ({ ...it })),
+      atualizadoEm: new Date().toISOString()
+    };
 
-    y = 30; doc.setTextColor(0, 0, 0); doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text('ORDEM DE SERVIÇO', pageW / 2, y, { align: 'center' });
-    y += 6; doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.text(`Data: ${formatDate(dataEntrada)}  |  Status: ${status}  |  Garantia: ${garantia} meses`, pageW / 2, y, { align: 'center' });
-    y += 8; doc.setDrawColor(0, 119, 182); doc.setLineWidth(0.5); doc.line(15, y, 195, y); y += 5;
-
-    // Cliente e Aparelho
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('Cliente', 15, y); y += 5;
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text('Nome: ' + (cliente?.nome || '—'), 15, y); y += 5;
-    doc.text('Contato: ' + (cliente?.contato || '—'), 15, y); y += 5;
-    
-    const defeitoLines = doc.splitTextToSize('Defeito relatado: ' + (defeito || '—'), 180);
-    doc.text(defeitoLines, 15, y); y += defeitoLines.length * 4.5 + 3;
-
-    // Itens
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('Itens', 15, y); y += 5;
-    doc.setFillColor(240, 244, 248); doc.rect(15, y - 3.5, 180, 6, 'F');
-    doc.setFontSize(9); doc.text('Descrição', 17, y);
-    if (!ocultarValores) { doc.text('Qtd', 150, y, { align: 'right' }); doc.text('Valor', 190, y, { align: 'right' }); }
-    y += 4; doc.setFont('helvetica', 'normal');
-
-    if (osItens.length === 0) { doc.text('Nenhum item', 17, y); y += 5; } 
-    else {
-      osItens.forEach(it => {
-        const desc = it.descricao || it.nome || '';
-        const qtd = it.quantidade || 1;
-        const val = (it.valor || 0) * qtd;
-        const lines = doc.splitTextToSize(desc, ocultarValores ? 160 : 125);
-        doc.text(lines, 17, y);
-        if (!ocultarValores) {
-          doc.text(String(qtd), 150, y, { align: 'right' });
-          doc.text('R$ ' + val.toFixed(2).replace('.', ','), 190, y, { align: 'right' });
+    showLoading(true);
+    try {
+      const id = $('#os-id') && $('#os-id').value ? Number($('#os-id').value) : null;
+      
+      if (id && osEditando && Array.isArray(osEditando.itens)) {
+        for (const it of osEditando.itens) {
+          if (it.tipo === 'peca' && it.pecaId) {
+            const peca = await db.pecas.get(it.pecaId);
+            if (peca) await db.pecas.update(it.pecaId, { quantidade: (peca.quantidade || 0) + (it.quantidade || 1) });
+          }
         }
-        y += Math.max(lines.length * 4.5, 4.5);
-      });
+      }
+
+      for (const it of osItens) {
+        if (it.tipo === 'peca' && it.pecaId) {
+          const peca = await db.pecas.get(it.pecaId);
+          if (peca && (peca.quantidade || 0) > 0) {
+            const baixa = Math.min(it.quantidade || 1, peca.quantidade || 0);
+            await db.pecas.update(it.pecaId, { quantidade: (peca.quantidade || 0) - baixa });
+          }
+        }
+      }
+
+      if (id) {
+        osData.hashValidacao = gerarHash(id, clienteId);
+        await db.ordens.update(id, osData);
+        toast('OS atualizada', 'success');
+      } else {
+        osData.criadoEm = new Date().toISOString();
+        const newId = await db.ordens.add(osData);
+        osData.hashValidacao = gerarHash(newId, clienteId);
+        await db.ordens.update(newId, { hashValidacao: osData.hashValidacao });
+        toast('OS cadastrada', 'success');
+      }
+      closeModal('modal-os');
+      renderOSList();
+      renderHome();
+    } catch (err) { 
+      console.error(err); 
+      toast('Erro ao salvar OS', 'error'); 
+    } finally { 
+      showLoading(false); 
     }
+  });
+}
 
-    y += 3; doc.setDrawColor(200, 200, 200); doc.line(15, y, 195, y); y += 5;
-    
-    if (!ocultarValores) {
-      doc.setFontSize(9); doc.text('Subtotal:', 140, y); doc.text('R$ ' + subtotal.toFixed(2).replace('.', ','), 190, y, { align: 'right' }); y += 5;
-      doc.text('Desconto:', 140, y); doc.text('- R$ ' + desconto.toFixed(2).replace('.', ','), 190, y, { align: 'right' }); y += 5;
-      doc.text('Acréscimo:', 140, y); doc.text('+ R$ ' + acrescimo.toFixed(2).replace('.', ','), 190, y, { align: 'right' }); y += 6;
-    }
+// =========================================================
+// 11. GERAR PDF
+// =========================================================
+const btnGerarPdf = $('#btn-gerar-pdf');
+if (btnGerarPdf) {
+  btnGerarPdf.addEventListener('click', async () => {
+    try {
+      if (!window.jspdf || !window.jspdf.jsPDF) { toast('Biblioteca PDF não carregada', 'error'); return; }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+      const pageW = 210, pageH = 297;
+      let y = 15;
 
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(0, 119, 182);
-    doc.text('TOTAL:', 140, y); doc.text('R$ ' + total.toFixed(2).replace('.', ','), 190, y, { align: 'right' });
-    doc.setTextColor(0, 0, 0); y += 5; doc.setFontSize(9); doc.setFont('helvetica', 'normal');
-    doc.text('Pagamento: ' + (pago ? 'PAGO' : 'PENDENTE') + (formaPagamento ? ' — ' + formaPagamento : ''), 15, y);
+      const clienteId = $('#os-cliente') ? Number($('#os-cliente').value) : 0;
+      const marcaId = $('#os-marca') ? Number($('#os-marca').value) : 0;
+      const modeloId = $('#os-modelo') ? Number($('#os-modelo').value) : 0;
+      
+      const [cliente, marca, modelo] = await Promise.all([
+        clienteId ? db.clientes.get(clienteId) : null,
+        marcaId ? db.marcas.get(marcaId) : null,
+        modeloId ? db.modelos.get(modeloId) : null
+      ]);
 
-    // QR Code de Validação
-    if (osId !== 'NOVO') {
-      const qrContainer = document.createElement('div');
-      new QRCode(qrContainer, {
-        text: JSON.stringify({ os: osId, cliente: clienteId, hash: hashValidacao }),
-        width: 100, height: 100, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H
-      });
-      const qrImg = qrContainer.querySelector('img').src;
-      doc.addImage(qrImg, 'PNG', 160, y - 5, 30, 30);
-      doc.setFontSize(7); doc.text('Validar Garantia', 175, y + 28, { align: 'center' });
-    }
+      const defeito = $('#os-defeito') ? $('#os-defeito').value.trim() : '';
+      const dataEntrada = $('#os-data-entrada') ? $('#os-data-entrada').value : '';
+      const garantia = $('#os-garantia') ? (Number($('#os-garantia').value) || 0) : 0;
+      const status = $('#os-status') ? $('#os-status').value : '';
+      const desconto = $('#os-desconto') ? (Number($('#os-desconto').value) || 0) : 0;
+      const acrescimo = $('#os-acrescimo') ? (Number($('#os-acrescimo').value) || 0) : 0;
+      const subtotal = calcularSubtotal();
+      const total = Math.max(0, subtotal - desconto + acrescimo);
+      const pago = $('#os-pago') ? $('#os-pago').checked : false;
+      const ocultarValores = $('#os-ocultar-valores') ? $('#os-ocultar-valores').checked : false;
+      const formaPagamento = $('#os-forma-pagamento') ? $('#os-forma-pagamento').value : '';
+      const osId = $('#os-id') && $('#os-id').value ? Number($('#os-id').value) : 'NOVO';
+      const hashValidacao = osId !== 'NOVO' ? gerarHash(osId, clienteId) : 'PENDENTE';
 
-    // Rodapé
-    const footerY = pageH - 22; doc.setDrawColor(0, 180, 216); doc.setLineWidth(0.5); doc.line(15, footerY - 2, 195, footerY - 2);
-    doc.setFontSize(7.5); doc.setTextColor(80, 80, 80); doc.setFont('helvetica', 'italic');
-    const garantiaTxt = 'Oferecemos 3 meses por serviços sem cobrir danos a tela e aparelhos abertos por terceiros.';
-    doc.text(doc.splitTextToSize(garantiaTxt, 180), 15, footerY + 2);
-    doc.setFontSize(7);
-    doc.text('"O meu Deus suprirá todas as vossas necessidades segundo as suas riquezas em glória, em Cristo Jesus." — Filipenses 4:19', pageW / 2, pageH - 6, { align: 'center' });
+      // Header
+      doc.setFillColor(0, 119, 182); doc.rect(0, 0, pageW, 22, 'F');
+      doc.setFillColor(0, 180, 216); doc.circle(18, 11, 6, 'F');
+      doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('S', 18, 13, { align: 'center' });
+      doc.setFontSize(16); doc.text('SamTech', 30, 12);
+      doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.text('Assistência Técnica — Ordem de Serviço', 30, 17);
 
-    doc.save(`SamTech_OS_${osId}_${Date.now()}.pdf`);
-    toast('PDF gerado com sucesso', 'success');
-  } catch (err) { console.error(err); toast('Erro ao gerar PDF', 'error'); }
-});
+      y = 30; doc.setTextColor(0, 0, 0); doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text('ORDEM DE SERVIÇO', pageW / 2, y, { align: 'center' });
+      y += 6; doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.text(`Data: ${formatDate(dataEntrada)}  |  Status: ${status}  |  Garantia: ${garantia} meses`, pageW / 2, y, { align: 'center' });
+      y += 8; doc.setDrawColor(0, 119, 182); doc.setLineWidth(0.5); doc.line(15, y, 195, y); y += 5;
+
+      // Cliente e Aparelho
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('Cliente', 15, y); y += 5;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text('Nome: ' + (cliente?.nome || '—'), 15, y); y += 5;
+      doc.text('Contato: ' + (cliente?.contato || '—'), 15, y); y += 5;
+      doc.text('Aparelho: ' + (marca?.nome || '—') + ' ' + (modelo?.nome || ''), 15, y); y += 5;
+      
+      const defeitoLines = doc.splitTextToSize('Defeito relatado: ' + (defeito || '—'), 180);
+      doc.text(defeitoLines, 15, y); y += defeitoLines.length * 4.5 + 3;
+
+      // Itens
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('Itens', 15, y); y += 5;
+      doc.setFillColor(240, 244, 248); doc.rect(15, y - 3.5, 180, 6, 'F');
+      doc.setFontSize(9); doc.text('Descrição', 17, y);
+      if (!ocultarValores) { doc.text('Qtd', 150, y, { align: 'right' }); doc.text('Valor', 190, y, { align: 'right' }); }
+      y += 4; doc.setFont('helvetica', 'normal');
+
+      if (osItens.length === 0) { doc.text('Nenhum item', 17, y); y += 5; } 
+      else {
+        osItens.forEach(it => {
+          const desc = it.descricao || it.nome || '';
+          const qtd = it.quantidade || 1;
+          const val = (it.valor || 0) * qtd;
+          const lines = doc.splitTextToSize(desc, ocultarValores ? 160 : 125);
+          doc.text(lines, 17, y);
+          if (!ocultarValores) {
+            doc.text(String(qtd), 150, y, { align: 'right' });
+            doc.text('R$ ' + val.toFixed(2).replace('.', ','), 190, y, { align: 'right' });
+          }
+          y += Math.max(lines.length * 4.5, 4.5);
+        });
+      }
+
+      y += 3; doc.setDrawColor(200, 200, 200); doc.line(15, y, 195, y); y += 5;
+      
+      if (!ocultarValores) {
+        doc.setFontSize(9); doc.text('Subtotal:', 140, y); doc.text('R$ ' + subtotal.toFixed(2).replace('.', ','), 190, y, { align: 'right' }); y += 5;
+        doc.text('Desconto:', 140, y); doc.text('- R$ ' + desconto.toFixed(2).replace('.', ','), 190, y, { align: 'right' }); y += 5;
+        doc.text('Acréscimo:', 140, y); doc.text('+ R$ ' + acrescimo.toFixed(2).replace('.', ','), 190, y, { align: 'right' }); y += 6;
+      }
+
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(0, 119, 182);
+      doc.text('TOTAL:', 140, y); doc.text('R$ ' + total.toFixed(2).replace('.', ','), 190, y, { align: 'right' });
+      doc.setTextColor(0, 0, 0); y += 5; doc.setFontSize(9); doc.setFont('helvetica', 'normal');
+      doc.text('Pagamento: ' + (pago ? 'PAGO' : 'PENDENTE') + (formaPagamento ? ' — ' + formaPagamento : ''), 15, y);
+
+      // QR Code de Validação
+      if (osId !== 'NOVO' && window.QRCode) {
+        const qrContainer = document.createElement('div');
+        new QRCode(qrContainer, {
+          text: JSON.stringify({ os: osId, cliente: clienteId, hash: hashValidacao }),
+          width: 100, height: 100, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H
+        });
+        const imgEl = qrContainer.querySelector('img');
+        if (imgEl) {
+          doc.addImage(imgEl.src, 'PNG', 160, y - 5, 30, 30);
+          doc.setFontSize(7); doc.text('Validar Garantia', 175, y + 28, { align: 'center' });
+        }
+      }
+
+      // Rodapé
+      const footerY = pageH - 22; doc.setDrawColor(0, 180, 216); doc.setLineWidth(0.5); doc.line(15, footerY - 2, 195, footerY - 2);
+      doc.setFontSize(7.5); doc.setTextColor(80, 80, 80); doc.setFont('helvetica', 'italic');
+      const garantiaTxt = 'Oferecemos 3 meses por serviços sem cobrir danos a tela e aparelhos abertos por terceiros.';
+      doc.text(doc.splitTextToSize(garantiaTxt, 180), 15, footerY + 2);
+      doc.setFontSize(7);
+      doc.text('"O meu Deus suprirá todas as vossas necessidades segundo as suas riquezas em glória, em Cristo Jesus." — Filipenses 4:19', pageW / 2, pageH - 6, { align: 'center' });
+
+      doc.save(`SamTech_OS_${osId}_${Date.now()}.pdf`);
+      toast('PDF gerado com sucesso', 'success');
+    } catch (err) { console.error(err); toast('Erro ao gerar PDF', 'error'); }
+  });
+}
 
 // =========================================================
 // 12. VALIDAR GARANTIA (QR CODE)
@@ -944,75 +1077,80 @@ $('#btn-gerar-pdf').addEventListener('click', async () => {
 let html5QrCode = null;
 
 function renderValidar() {
-  $('#resultado-validacao').hidden = true;
-  if (html5QrCode) { html5QrCode.clear(); html5QrCode = null; }
-  $('#reader').innerHTML = '';
+  const res = $('#resultado-validacao'); if (res) res.hidden = true;
+  if (html5QrCode) { 
+    try { html5QrCode.stop(); } catch(e) {}
+    html5QrCode = null; 
+  }
+  const reader = $('#reader'); if (reader) reader.innerHTML = '';
 }
 
-$('#btn-iniciar-leitura').addEventListener('click', async () => {
-  try {
-    if (html5QrCode) return;
-    html5QrCode = new Html5Qrcode("reader");
-    const config = { fps: 10, qrbox: { width: 250, height: 250 } };
-    
-    await html5QrCode.start({ facingMode: "environment" }, config, async (decodedText) => {
-      // Sucesso na leitura
-      await html5QrCode.stop();
-      html5QrCode = null;
+const btnIniciarLeitura = $('#btn-iniciar-leitura');
+if (btnIniciarLeitura) {
+  btnIniciarLeitura.addEventListener('click', async () => {
+    try {
+      if (html5QrCode) return;
+      if (!window.Html5Qrcode) { toast('Leitor de QR Code não carregado', 'error'); return; }
       
-      try {
-        const data = JSON.parse(decodedText);
-        const os = await db.ordens.get(data.os);
+      html5QrCode = new Html5Qrcode("reader");
+      const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+      
+      await html5QrCode.start({ facingMode: "environment" }, config, async (decodedText) => {
+        try { await html5QrCode.stop(); } catch(e) {}
+        html5QrCode = null;
         
-        if (!os) {
-          exibirResultadoValidacao(false, 'Ordem de Serviço não encontrada no sistema.');
-          return;
-        }
-        
-        const hashEsperado = gerarHash(os.id, os.clienteId);
-        if (hashEsperado === data.hash && os.clienteId === data.cliente) {
-          // Validação OK
-          const garantiaMeses = os.garantia || 3;
-          const dataEntrada = new Date(os.dataEntrada);
-          const dataVencimento = new Date(dataEntrada);
-          dataVencimento.setMonth(dataVencimento.getMonth() + garantiaMeses);
+        try {
+          const data = JSON.parse(decodedText);
+          const os = await db.ordens.get(data.os);
           
-          const hoje = new Date();
-          const emGarantia = hoje <= dataVencimento;
-          
-          let msg = `OS #${os.id} válida!<br><br>`;
-          msg += `<strong>Cliente:</strong> ${os.defeito}<br>`; // Mostrando defeito em vez do nome por privacidade
-          msg += `<strong>Data Entrada:</strong> ${formatDate(os.dataEntrada)}<br>`;
-          msg += `<strong>Garantia:</strong> ${garantiaMeses} meses<br>`;
-          msg += `<strong>Vencimento:</strong> ${dataVencimento.toLocaleDateString('pt-BR')}<br><br>`;
-          
-          if (emGarantia) {
-            msg += `<span style="color:var(--success);font-weight:700">✅ APARELHO EM GARANTIA</span>`;
-            exibirResultadoValidacao(true, msg);
-          } else {
-            msg += `<span style="color:var(--danger);font-weight:700">❌ GARANTIA EXPIRADA</span>`;
-            exibirResultadoValidacao(true, msg);
+          if (!os) {
+            exibirResultadoValidacao(false, 'Ordem de Serviço não encontrada no sistema.');
+            return;
           }
-        } else {
-          exibirResultadoValidacao(false, 'Assinatura digital inválida. QR Code falsificado.');
+          
+          const hashEsperado = gerarHash(os.id, os.clienteId);
+          if (hashEsperado === data.hash && os.clienteId === data.cliente) {
+            const garantiaMeses = os.garantia || 3;
+            const dataEntrada = new Date(os.dataEntrada);
+            const dataVencimento = new Date(dataEntrada);
+            dataVencimento.setMonth(dataVencimento.getMonth() + garantiaMeses);
+            
+            const hoje = new Date();
+            const emGarantia = hoje <= dataVencimento;
+            
+            let msg = `OS #${os.id} válida!<br><br>`;
+            msg += `<strong>Defeito:</strong> ${os.defeito}<br>`;
+            msg += `<strong>Data Entrada:</strong> ${formatDate(os.dataEntrada)}<br>`;
+            msg += `<strong>Garantia:</strong> ${garantiaMeses} meses<br>`;
+            msg += `<strong>Vencimento:</strong> ${dataVencimento.toLocaleDateString('pt-BR')}<br><br>`;
+            
+            if (emGarantia) {
+              msg += `<span style="color:var(--success);font-weight:700">✅ APARELHO EM GARANTIA</span>`;
+              exibirResultadoValidacao(true, msg);
+            } else {
+              msg += `<span style="color:var(--danger);font-weight:700">❌ GARANTIA EXPIRADA</span>`;
+              exibirResultadoValidacao(true, msg);
+            }
+          } else {
+            exibirResultadoValidacao(false, 'Assinatura digital inválida. QR Code falsificado.');
+          }
+        } catch (err) {
+          exibirResultadoValidacao(false, 'QR Code inválido ou corrompido.');
         }
-      } catch (err) {
-        exibirResultadoValidacao(false, 'QR Code inválido ou corrompido.');
-      }
-    }, (errorMessage) => {
-      // Ignora erros de leitura contínua
-    });
-  } catch (err) {
-    console.error(err);
-    toast('Erro ao acessar a câmera', 'error');
-  }
-});
+      }, (errorMessage) => {});
+    } catch (err) {
+      console.error(err);
+      toast('Erro ao acessar a câmera. Verifique as permissões.', 'error');
+    }
+  });
+}
 
 function exibirResultadoValidacao(sucesso, mensagemHtml) {
   const div = $('#resultado-validacao');
   const content = $('#validacao-conteudo');
+  if (!div || !content) return;
   div.hidden = false;
-  content.innerHTML = `<p style="color: ${sucesso ? 'var(--success)' : 'var(--danger)'}; font-size: 1.1rem;">${mensagemHtml}</p>`;
+  content.innerHTML = `<p style="color: ${sucesso ? 'var(--success)' : 'var(--danger)'}; font-size: 1.1rem; line-height: 1.6;">${mensagemHtml}</p>`;
 }
 
 // =========================================================
@@ -1021,119 +1159,131 @@ function exibirResultadoValidacao(sucesso, mensagemHtml) {
 async function renderRelatorios() {
   const [pecas, ordens] = await Promise.all([db.pecas.toArray(), db.ordens.toArray()]);
 
-  // Estoque baixo
   const baixas = pecas.filter(p => (p.quantidade || 0) <= 2).sort((a, b) => (a.quantidade || 0) - (b.quantidade || 0));
   const lista = $('#lista-compras');
-  if (baixas.length === 0) {
-    lista.innerHTML = '<li class="list-empty">Nenhuma peça precisa de reposição.</li>';
-  } else {
-    lista.innerHTML = baixas.map(p => `<li><strong style="flex:1">${escapeHtml(p.nome)}</strong><span style="color:var(--warning);font-weight:700">${p.quantidade || 0} un.</span></li>`).join('');
+  if (lista) {
+    if (baixas.length === 0) {
+      lista.innerHTML = '<li class="list-empty">Nenhuma peça precisa de reposição.</li>';
+    } else {
+      lista.innerHTML = baixas.map(p => `<li><strong style="flex:1">${escapeHtml(p.nome)}</strong><span style="color:var(--warning);font-weight:700">${p.quantidade || 0} un.</span></li>`).join('');
+    }
   }
 
-  // Financeiro
   const finalizadas = ordens.filter(o => o.status === 'Entregue' || o.status === 'Finalizado');
   const pagas = ordens.filter(o => o.pago && o.status !== 'Cancelado');
   const aReceber = ordens.filter(o => !o.pago && o.status !== 'Cancelado' && o.status !== 'Orçamento');
   const faturamento = pagas.reduce((s, o) => s + (o.total || 0), 0);
   const totalAReceber = aReceber.reduce((s, o) => s + (o.total || 0), 0);
 
-  $('#rep-os-finalizadas').textContent = finalizadas.length;
-  $('#rep-faturamento').textContent = money(faturamento);
-  $('#rep-a-receber').textContent = money(totalAReceber);
+  const repFinalizadas = $('#rep-os-finalizadas'); if (repFinalizadas) repFinalizadas.textContent = finalizadas.length;
+  const repFaturamento = $('#rep-faturamento'); if (repFaturamento) repFaturamento.textContent = money(faturamento);
+  const repReceber = $('#rep-a-receber'); if (repReceber) repReceber.textContent = money(totalAReceber);
 }
 
-// Relatório PDF
-$('#btn-gerar-pdf-relatorio').addEventListener('click', async () => {
-  try {
-    if (!window.jspdf || !window.jspdf.jsPDF) { toast('Biblioteca PDF não carregada', 'error'); return; }
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    const pageW = 210;
-    let y = 20;
+const btnGerarPdfRelatorio = $('#btn-gerar-pdf-relatorio');
+if (btnGerarPdfRelatorio) {
+  btnGerarPdfRelatorio.addEventListener('click', async () => {
+    try {
+      if (!window.jspdf || !window.jspdf.jsPDF) { toast('Biblioteca PDF não carregada', 'error'); return; }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+      const pageW = 210;
+      let y = 20;
 
-    const [pecas, ordens] = await Promise.all([db.pecas.toArray(), db.ordens.toArray()]);
-    
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('Relatório de Desempenho', pageW / 2, y, { align: 'center' }); y += 10;
-    doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.text(`Gerado em: ${new Date().toLocaleString('pt-BR')}`, pageW / 2, y, { align: 'center' }); y += 15;
+      const [pecas, ordens] = await Promise.all([db.pecas.toArray(), db.ordens.toArray()]);
+      
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('Relatório de Desempenho', pageW / 2, y, { align: 'center' }); y += 10;
+      doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.text(`Gerado em: ${new Date().toLocaleString('pt-BR')}`, pageW / 2, y, { align: 'center' }); y += 15;
 
-    // Financeiro
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Resumo Financeiro', 15, y); y += 8;
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
-    
-    const pagas = ordens.filter(o => o.pago && o.status !== 'Cancelado');
-    const aReceber = ordens.filter(o => !o.pago && o.status !== 'Cancelado' && o.status !== 'Orçamento');
-    const faturamento = pagas.reduce((s, o) => s + (o.total || 0), 0);
-    const totalAReceber = aReceber.reduce((s, o) => s + (o.total || 0), 0);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Resumo Financeiro', 15, y); y += 8;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+      
+      const pagas = ordens.filter(o => o.pago && o.status !== 'Cancelado');
+      const aReceber = ordens.filter(o => !o.pago && o.status !== 'Cancelado' && o.status !== 'Orçamento');
+      const faturamento = pagas.reduce((s, o) => s + (o.total || 0), 0);
+      const totalAReceber = aReceber.reduce((s, o) => s + (o.total || 0), 0);
 
-    doc.text(`Total Recebido: R$ ${faturamento.toFixed(2).replace('.', ',')}`, 15, y); y += 6;
-    doc.text(`Total a Receber: R$ ${totalAReceber.toFixed(2).replace('.', ',')}`, 15, y); y += 15;
+      doc.text(`Total Recebido: R$ ${faturamento.toFixed(2).replace('.', ',')}`, 15, y); y += 6;
+      doc.text(`Total a Receber: R$ ${totalAReceber.toFixed(2).replace('.', ',')}`, 15, y); y += 15;
 
-    // Compras
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Peças com Estoque Baixo', 15, y); y += 8;
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
-    
-    const baixas = pecas.filter(p => (p.quantidade || 0) <= 2);
-    if (baixas.length === 0) {
-      doc.text('Nenhuma peça com estoque baixo.', 15, y); y += 6;
-    } else {
-      baixas.forEach(p => {
-        doc.text(`${p.nome} - ${p.quantidade || 0} un.`, 15, y);
-        y += 6;
-      });
-    }
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Peças com Estoque Baixo', 15, y); y += 8;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+      
+      const baixas = pecas.filter(p => (p.quantidade || 0) <= 2);
+      if (baixas.length === 0) {
+        doc.text('Nenhuma peça com estoque baixo.', 15, y); y += 6;
+      } else {
+        baixas.forEach(p => {
+          doc.text(`${p.nome} - ${p.quantidade || 0} un.`, 15, y);
+          y += 6;
+        });
+      }
 
-    doc.save(`SamTech_Relatorio_${Date.now()}.pdf`);
-    toast('Relatório PDF gerado', 'success');
-  } catch (err) { console.error(err); toast('Erro ao gerar relatório', 'error'); }
-});
+      doc.save(`SamTech_Relatorio_${Date.now()}.pdf`);
+      toast('Relatório PDF gerado', 'success');
+    } catch (err) { console.error(err); toast('Erro ao gerar relatório', 'error'); }
+  });
+}
 
 // =========================================================
 // 14. BACKUP
 // =========================================================
-$('#btn-exportar-backup').addEventListener('click', async () => {
-  try {
-    showLoading(true);
-    const data = {
-      versao: 1, app: 'SamTech', exportadoEm: new Date().toISOString(),
-      clientes: await db.clientes.toArray(), marcas: await db.marcas.toArray(),
-      modelos: await db.modelos.toArray(), pecas: await db.pecas.toArray(), ordens: await db.ordens.toArray()
-    };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `SamTech_Backup_${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
-    toast('Backup exportado', 'success');
-  } catch (err) { console.error(err); toast('Erro ao exportar', 'error'); } finally { showLoading(false); }
-});
-
-$('#btn-importar-backup').addEventListener('click', () => $('#input-importar-backup').click());
-
-$('#input-importar-backup').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  try {
-    const text = await file.text();
-    const data = JSON.parse(text);
-    if (!data || typeof data !== 'object') throw new Error('Formato inválido');
-
-    confirmar('Importar este backup? Todos os dados atuais serão SUBSTITUÍDOS.', async () => {
+const btnExportarBackup = $('#btn-exportar-backup');
+if (btnExportarBackup) {
+  btnExportarBackup.addEventListener('click', async () => {
+    try {
       showLoading(true);
-      try {
-        await db.transaction('rw', db.clientes, db.marcas, db.modelos, db.pecas, db.ordens, async () => {
-          await Promise.all([db.clientes.clear(), db.marcas.clear(), db.modelos.clear(), db.pecas.clear(), db.ordens.clear()]);
-          if (Array.isArray(data.clientes)) await db.clientes.bulkAdd(data.clientes);
-          if (Array.isArray(data.marcas))   await db.marcas.bulkAdd(data.marcas);
-          if (Array.isArray(data.modelos))  await db.modelos.bulkAdd(data.modelos);
-          if (Array.isArray(data.pecas))    await db.pecas.bulkAdd(data.pecas);
-          if (Array.isArray(data.ordens))   await db.ordens.bulkAdd(data.ordens);
-        });
-        toast('Backup importado com sucesso', 'success');
-        renderHome(); navegar('home');
-      } catch (err) { console.error(err); toast('Erro ao importar backup', 'error'); } finally { showLoading(false); }
-    });
-  } catch (err) { console.error(err); toast('Arquivo inválido', 'error'); } finally { e.target.value = ''; }
-});
+      const data = {
+        versao: 1, app: 'SamTech', exportadoEm: new Date().toISOString(),
+        clientes: await db.clientes.toArray(), marcas: await db.marcas.toArray(),
+        modelos: await db.modelos.toArray(), pecas: await db.pecas.toArray(), ordens: await db.ordens.toArray()
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `SamTech_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      toast('Backup exportado', 'success');
+    } catch (err) { console.error(err); toast('Erro ao exportar', 'error'); } finally { showLoading(false); }
+  });
+}
+
+const btnImportarBackup = $('#btn-importar-backup');
+if (btnImportarBackup) {
+  btnImportarBackup.addEventListener('click', () => {
+    const input = $('#input-importar-backup');
+    if (input) input.click();
+  });
+}
+
+const inputImportar = $('#input-importar-backup');
+if (inputImportar) {
+  inputImportar.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if (!data || typeof data !== 'object') throw new Error('Formato inválido');
+
+      confirmar('Importar este backup? Todos os dados atuais serão SUBSTITUÍDOS.', async () => {
+        showLoading(true);
+        try {
+          await db.transaction('rw', db.clientes, db.marcas, db.modelos, db.pecas, db.ordens, async () => {
+            await Promise.all([db.clientes.clear(), db.marcas.clear(), db.modelos.clear(), db.pecas.clear(), db.ordens.clear()]);
+            if (Array.isArray(data.clientes)) await db.clientes.bulkAdd(data.clientes);
+            if (Array.isArray(data.marcas))   await db.marcas.bulkAdd(data.marcas);
+            if (Array.isArray(data.modelos))  await db.modelos.bulkAdd(data.modelos);
+            if (Array.isArray(data.pecas))    await db.pecas.bulkAdd(data.pecas);
+            if (Array.isArray(data.ordens))   await db.ordens.bulkAdd(data.ordens);
+          });
+          toast('Backup importado com sucesso', 'success');
+          renderHome(); navegar('home');
+        } catch (err) { console.error(err); toast('Erro ao importar backup', 'error'); } finally { showLoading(false); }
+      });
+    } catch (err) { console.error(err); toast('Arquivo inválido', 'error'); } finally { e.target.value = ''; }
+  });
+}
 
 // =========================================================
 // 15. INICIALIZAÇÃO
