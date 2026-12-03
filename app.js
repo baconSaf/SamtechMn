@@ -616,14 +616,12 @@ async function renderOSList() {
   });
 }
 
-// FUNÇÃO PARA REEMITIR OS (Gerar PDF sem abrir o modal)
 async function reemitirOS(id) {
   const os = await db.ordens.get(id);
   if (!os) { toast('OS não encontrada', 'error'); return; }
   
   showLoading(true);
   try {
-    // Passa os dados direto para a função de gerar PDF
     await gerarPDFOS(os);
   } catch (err) {
     console.error(err);
@@ -889,6 +887,7 @@ if (descInput) descInput.addEventListener('input', atualizarTotalOS);
 const acresInput = $('#os-acrescimo');
 if (acresInput) acresInput.addEventListener('input', atualizarTotalOS);
 
+// Salvar OS
 const formOs = $('#form-os');
 if (formOs) {
   formOs.addEventListener('submit', async (e) => {
@@ -969,7 +968,7 @@ if (formOs) {
 }
 
 // =========================================================
-// 11. GERAR PDF E REEMITIR
+// 11. GERAR PDF
 // =========================================================
 function gerarPDFOS(osData) {
   return new Promise(async (resolve, reject) => {
