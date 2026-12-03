@@ -11,9 +11,12 @@
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
   
+  <!-- Bibliotecas Base -->
   <script src="https://cdn.jsdelivr.net/npm/dexie@3.2.4/dist/dexie.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
+  
+  <!-- Bibliotecas QR Code -->
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
@@ -30,6 +33,7 @@
   </header>
 
   <main id="app-content">
+    <!-- TELA: HOME -->
     <section id="screen-home" class="screen active">
       <h2 class="screen-title">Início</h2>
       <div class="stat-grid">
@@ -58,6 +62,7 @@
       </div>
     </section>
 
+    <!-- TELA: CLIENTES -->
     <section id="screen-clientes" class="screen">
       <div class="screen-header">
         <h2 class="screen-title">Clientes</h2>
@@ -69,6 +74,7 @@
       </ul>
     </section>
 
+    <!-- TELA: ESTOQUE -->
     <section id="screen-estoque" class="screen">
       <div class="screen-header">
         <h2 class="screen-title">Estoque</h2>
@@ -105,6 +111,7 @@
       </div>
     </section>
 
+    <!-- TELA: ORDENS DE SERVIÇO -->
     <section id="screen-os" class="screen">
       <div class="screen-header">
         <h2 class="screen-title">Ordens de Serviço</h2>
@@ -115,6 +122,7 @@
       </ul>
     </section>
 
+    <!-- TELA: RELATÓRIOS (RESTAURADA) -->
     <section id="screen-relatorios" class="screen">
       <h2 class="screen-title">Relatórios</h2>
       
@@ -156,6 +164,7 @@
       </div>
     </section>
 
+    <!-- TELA: VALIDAR GARANTIA -->
     <section id="screen-validar" class="screen">
       <h2 class="screen-title">Validar Garantia</h2>
       <div class="report-card">
