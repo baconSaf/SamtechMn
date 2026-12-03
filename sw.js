@@ -4,7 +4,7 @@
    Objetivo: app 100% offline após o primeiro carregamento
    ========================================================= */
 
-const CACHE_NAME = 'samtech-cache-v1';
+const CACHE_NAME = 'samtech-cache-v3';
 
 /* Arquivos locais do app (obrigatórios para funcionar offline) */
 const APP_SHELL = [
@@ -19,7 +19,8 @@ const APP_SHELL = [
 const CDN_ASSETS = [
   'https://cdn.jsdelivr.net/npm/dexie@3.2.4/dist/dexie.min.js',
   'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js',
-  'https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js'
+  'https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js',
+  'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'
 ];
 
 /* =========================================================
@@ -89,7 +90,6 @@ self.addEventListener('fetch', (event) => {
   if (!url.protocol.startsWith('http')) return;
 
   // ---------- Navegação (abrir o app) ----------
-  // Network First: tenta rede, cai pro cache se offline.
   if (request.mode === 'navigate') {
     event.respondWith(
       (async () => {
@@ -118,7 +118,6 @@ self.addEventListener('fetch', (event) => {
   }
 
   // ---------- Demais assets (CSS, JS, CDN, ícones) ----------
-  // Cache First: responde rápido; se não tiver, busca na rede e guarda.
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
@@ -127,7 +126,6 @@ self.addEventListener('fetch', (event) => {
 
       try {
         const fresh = await fetch(request);
-        // Só cacheia respostas válidas (status 200 e basic/cors)
         if (
           fresh &&
           fresh.status === 200 &&
@@ -137,7 +135,6 @@ self.addEventListener('fetch', (event) => {
         }
         return fresh;
       } catch {
-        // Fallback final: nada em cache e sem rede
         return new Response('', { status: 504, statusText: 'Offline' });
       }
     })()
