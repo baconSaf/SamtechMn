@@ -14,6 +14,7 @@
   <!-- Bibliotecas Base -->
   <script src="https://cdn.jsdelivr.net/npm/dexie@3.2.4/dist/dexie.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
   
   <!-- Bibliotecas QR Code -->
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -127,40 +128,32 @@
     <!-- TELA: RELATÓRIOS -->
     <section id="screen-relatorios" class="screen">
       <h2 class="screen-title">Relatórios</h2>
-      <div class="tabs">
-        <button class="tab active" data-tab="rep-compras">Compras</button>
-        <button class="tab" data-tab="rep-financeiro">Financeiro</button>
-      </div>
       
-      <div id="tab-rep-compras" class="tab-content active">
-        <div class="report-card">
-          <h3>📦 Lista de Compras</h3>
-          <p class="muted">Peças com estoque baixo (2 unidades ou menos).</p>
-          <ul id="lista-compras" class="list compact">
-            <li class="list-empty">Nenhuma peça precisa de reposição.</li>
-          </ul>
-        </div>
+      <div class="report-card">
+        <h3>📦 Lista de Compras</h3>
+        <p class="muted">Peças com estoque baixo (2 unidades ou menos).</p>
+        <ul id="lista-compras" class="list compact">
+          <li class="list-empty">Nenhuma peça precisa de reposição.</li>
+        </ul>
       </div>
 
-      <div id="tab-rep-financeiro" class="tab-content">
-        <div class="report-card">
-          <h3>📊 Faturamento / Desempenho</h3>
-          <div class="stat-grid">
-            <div class="stat-card">
-              <span class="stat-label">OS Finalizadas</span>
-              <span class="stat-value" id="rep-os-finalizadas">0</span>
-            </div>
-            <div class="stat-card">
-              <span class="stat-label">Faturamento (Pago)</span>
-              <span class="stat-value" id="rep-faturamento">R$ 0,00</span>
-            </div>
-            <div class="stat-card">
-              <span class="stat-label">A Receber</span>
-              <span class="stat-value" id="rep-a-receber">R$ 0,00</span>
-            </div>
+      <div class="report-card">
+        <h3>📊 Faturamento / Desempenho</h3>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <span class="stat-label">OS Finalizadas</span>
+            <span class="stat-value" id="rep-os-finalizadas">0</span>
           </div>
-          <button class="btn btn-primary mt-10" id="btn-gerar-pdf-relatorio">📄 Gerar Relatório PDF</button>
+          <div class="stat-card">
+            <span class="stat-label">Faturamento (Pago)</span>
+            <span class="stat-value" id="rep-faturamento">R$ 0,00</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">A Receber</span>
+            <span class="stat-value" id="rep-a-receber">R$ 0,00</span>
+          </div>
         </div>
+        <button class="btn btn-primary mt-10" id="btn-gerar-pdf-relatorio">📄 Gerar Relatório PDF</button>
       </div>
 
       <div class="report-card mt-20">
@@ -366,7 +359,7 @@
           <ul id="os-cliente-sugestoes" class="sugestoes-list" hidden></ul>
         </div>
 
-        <!-- 2. Aparelho (Marca e Modelo obrigatórios como antes) -->
+        <!-- 2. Aparelho -->
         <h4 class="form-section">Aparelho</h4>
         <div class="form-row">
           <div class="form-group">
@@ -418,7 +411,6 @@
           <button type="button" class="btn btn-secondary btn-small" id="btn-add-mao-obra">+ Adicionar</button>
         </div>
 
-        <!-- Filtro para adicionar peças -->
         <div class="form-group" style="background: var(--bg-input); padding: 10px; border-radius: var(--radius-sm); margin-bottom: 10px;">
           <label style="margin-bottom: 8px;">Filtrar Peças Compatíveis</label>
           <div class="form-row" style="grid-template-columns: 1fr 1fr;">
@@ -460,7 +452,6 @@
           <strong id="os-total">R$ 0,00</strong>
         </div>
 
-        <!-- Opção de ocultar valores -->
         <div class="form-group form-check" style="margin-top: 15px;">
           <input type="checkbox" id="os-ocultar-valores">
           <label for="os-ocultar-valores">Ocultar valores das peças no PDF (mostrar apenas total)</label>
@@ -485,7 +476,6 @@
           </select>
         </div>
 
-        <!-- Ações -->
         <div class="modal-actions sticky">
           <button type="button" class="btn btn-secondary" data-close="modal-os">Cancelar</button>
           <button type="button" class="btn btn-secondary" id="btn-gerar-pdf">📄 Gerar PDF</button>
@@ -495,7 +485,7 @@
     </div>
   </div>
 
-  <!-- ============ MODAL: CONFIRMAÇÃO ============ -->
+  <!-- MODAL: CONFIRMAÇÃO -->
   <div class="modal" id="modal-confirm" hidden>
     <div class="modal-box small">
       <div class="modal-header">
@@ -512,10 +502,10 @@
     </div>
   </div>
 
-  <!-- ============ TOAST ============ -->
+  <!-- TOAST -->
   <div id="toast" class="toast" hidden></div>
   
-  <!-- ============ LOADING OVERLAY ============ -->
+  <!-- LOADING -->
   <div id="loading" class="loading" hidden>
     <div class="spinner"></div>
   </div>
